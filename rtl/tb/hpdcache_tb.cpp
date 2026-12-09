@@ -256,8 +256,8 @@ class hpdcache_test
         cfg_error_on_cacheable_amo.write(false);
         cfg_rtab_single_entry.write(false);
         cfg_default_wb.write(false);
-        cfg_scrub_enable.write(false);
-        cfg_scrub_period.write(10); // 2^10 = 1024
+        cfg_scrub_enable.write(true);
+        cfg_scrub_period.write(14); // 2^14 = 16384
         cfg_scrub_restart.write(true);
 
         Verilated::assertOn(false);
