@@ -66,6 +66,7 @@ import hpdcache_pkg::*;
     input  logic                   st1_req_is_uncacheable_i,
     input  logic                   st1_req_need_rsp_i,
     input  logic                   st1_req_is_load_i,
+    input  logic                   st1_req_is_scrub_i,
     input  logic                   st1_req_is_store_i,
     input  logic                   st1_req_is_amo_i,
     input  logic                   st1_req_is_cmo_inval_i,
@@ -653,33 +654,34 @@ import hpdcache_pkg::*;
                         //  Trigger directory/data invalidation
                         st1_err_o = 1'b1;
 
-                        //  Put the request on-hold during SRAM correction
-                        //  When the cache does not support the write-back mode, cachelines are
-                        //  always clean (next level of memory is up to date). Therefore, the cache
-                        //  can recover from unrecoverable errors by invalidating the cacheline and
-                        //  replaying the request
-                        st1_rtab_alloc = ~HPDcacheCfg.u.wbEn;
-
-                        //  Use response (if required) to signal an unrecoverable error
-                        //  When the cache supports the write-back mode, the cache cannot recover
-                        //  from the following situations:
-                        //  - if the data is dirty and has uncorrectable errors
-                        //  - If the directory has uncorrectable errors (the controller cannot tell
-                        //    whether the data is dirty or clean)
-                        st1_rsp_valid_o = HPDcacheCfg.u.wbEn && st1_req_need_rsp_i;
-                        st1_rsp_error_o = HPDcacheCfg.u.wbEn && st1_req_need_rsp_i;
-
-                        //  In write-back mode the request ends here (with an error), so if it
-                        //  comes from the replay table, remove it from there. Otherwise, it stays
-                        //  in the table, but cannot be replayed (it is no longer the head of its
-                        //  list), and blocks later fences and CMOs forever.
-                        st1_rtab_commit_o = HPDcacheCfg.u.wbEn && st1_req_rtab_i;
-
-                        //  Performance event
                         if (HPDcacheCfg.u.wbEn) begin
+                            //  Use response (if required) to signal an unrecoverable error
+                            //  When the cache supports the write-back mode, the cache cannot recover
+                            //  from the following situations:
+                            //  - if the data is dirty and has uncorrectable errors
+                            //  - If the directory has uncorrectable errors (the controller cannot tell
+                            //    whether the data is dirty or clean)
+                            st1_rsp_valid_o = st1_req_need_rsp_i;
+                            st1_rsp_error_o = st1_req_need_rsp_i;
+
+                            //  In write-back mode the request ends here (with an error), so if it
+                            //  comes from the replay table, remove it from there. Otherwise, it stays
+                            //  in the table, but cannot be replayed (it is no longer the head of its
+                            //  list), and blocks later fences and CMOs forever.
+                            st1_rtab_commit_o = st1_req_rtab_i;
+
+                            //  Performance events
                             evt_cache_dir_unc_err_o = st1_dir_err_unc_i;
                             evt_cache_dat_unc_err_o = st1_dat_err_unc_i;
                         end else begin
+                            //  Put the request on-hold during SRAM correction
+                            //  When the cache does not support the write-back mode, cachelines are
+                            //  always clean (next level of memory is up to date). Therefore, the cache
+                            //  can recover from unrecoverable errors by invalidating the cacheline and
+                            //  replaying the request
+                            st1_rtab_alloc = ~st1_req_is_scrub_i;
+
+                            //  Performance events
                             evt_cache_dir_cor_err_o = st1_dir_err_unc_i;
                             evt_cache_dat_cor_err_o = st1_dat_err_unc_i;
                         end
@@ -696,7 +698,7 @@ import hpdcache_pkg::*;
                         //  FIXME: how to handle a permanent or long lasting fault here ?
                         //  Currently it will be replayed indefinitely without allowing any progress
                         //  (livelock)
-                        st1_rtab_alloc = 1'b1;
+                        st1_rtab_alloc = ~st1_req_is_scrub_i;
 
                         //  Performance event
                         evt_cache_dir_cor_err_o = st1_dir_err_cor_i;
@@ -1317,8 +1319,8 @@ import hpdcache_pkg::*;
                                  & ~st1_req_valid_i
                                  & ~(st2_mshr_alloc_i | st2_dir_updt_i);
 
-            //      Forward the core/rtab request to stage 1
-            st1_req_valid_o = core_req_ready_o | rtab_req_ready_o;
+            //      Forward the core/rtab/scrub request to stage 1
+            st1_req_valid_o = core_req_ready_o | rtab_req_ready_o | scrub_req_ready_o;
 
             //      New cacheable stage 0 request granted
             //      {{{

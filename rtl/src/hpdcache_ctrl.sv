@@ -367,6 +367,7 @@ import hpdcache_pkg::*;
     logic                    st1_req_updt_sel_victim;
     logic                    st1_req_is_uncacheable;
     logic                    st1_req_is_load;
+    logic                    st1_req_is_scrub;
     logic                    st1_req_is_store;
     logic                    st1_req_is_amo;
     logic                    st1_req_is_amo_lr;
@@ -558,6 +559,7 @@ import hpdcache_pkg::*;
     assign st1_req_is_uncacheable = ~cfg_enable_i | st1_req.req.pma.uncacheable;
 
     assign st1_req_is_load  = is_load(st1_req.req.op) & ~st1_req.err_scrubbing;
+    assign st1_req_is_scrub = is_load(st1_req.req.op) &  st1_req.err_scrubbing;
     assign st1_req_is_store = is_store(st1_req.req.op);
 
     assign st1_req_is_amo      = is_amo(st1_req.req.op);
@@ -630,6 +632,7 @@ import hpdcache_pkg::*;
         .st1_req_is_uncacheable_i           (st1_req_is_uncacheable),
         .st1_req_need_rsp_i                 (st1_req.req.need_rsp),
         .st1_req_is_load_i                  (st1_req_is_load),
+        .st1_req_is_scrub_i                 (st1_req_is_scrub),
         .st1_req_is_store_i                 (st1_req_is_store),
         .st1_req_is_amo_i                   (st1_req_is_amo),
         .st1_req_is_cmo_inval_i             (st1_req_is_cmo_inval),
@@ -878,7 +881,7 @@ import hpdcache_pkg::*;
         if (!rst_ni) begin
             st1_req_q <= '0;
         end else begin
-            if (core_req_ready_o | st0_rtab_pop_try_ready) begin
+            if (st1_req_valid_d) begin
                 st1_req_q <= st0_req;
             end
         end
@@ -1458,12 +1461,12 @@ import hpdcache_pkg::*;
                 SCRUB_CHECK: begin
                     scrub_req_valid = 1'b1;
                     if (scrub_req_ready) begin
-                        if (scrub_last_set) begin
-                            scrub_set_d = 0;
-                        end else begin
-                            scrub_set_d = scrub_set_q + 1;
-                        end
                         if (scrub_last_chunk) begin
+                            if (scrub_last_set) begin
+                                scrub_set_d = 0;
+                            end else begin
+                                scrub_set_d = scrub_set_q + 1;
+                            end
                             scrub_chunk_d = 0;
                         end else begin
                             scrub_chunk_d = scrub_chunk_q + 1;
@@ -1728,8 +1731,12 @@ import hpdcache_pkg::*;
     //  Check that the cache controller is being used by one and only one among a core request, the
     //  RTAB or the miss handler.
     assert property (@(posedge clk_i) disable iff (rst_ni !== 1'b1)
-            $onehot0({core_req_ready_o, st0_rtab_pop_try_ready, refill_req_ready_o})) else
-                    $error("ctrl: only one request can be served per cycle");
+            $onehot0({
+                core_req_ready_o,
+                st0_rtab_pop_try_ready,
+                scrub_req_ready,
+                refill_req_ready_o})) else
+                $error("ctrl: only one request can be served per cycle");
 
     //  Check that requests have a valid size field. The check is not necessary for the fence,
     //  invalidation and flush CMOs because these requests do not use the size field.
