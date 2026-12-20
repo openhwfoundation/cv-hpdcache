@@ -1424,6 +1424,7 @@ import hpdcache_pkg::*;
         always_comb
         begin : scrub_fsm_comb
             automatic hpdcache_uint32 cl_offset;
+            logic scrub_next;
 
             cl_offset = scrub_chunk_q*HPDcacheCfg.accessBytes;
 
@@ -1431,6 +1432,9 @@ import hpdcache_pkg::*;
             scrub_set_d = scrub_set_q;
             scrub_chunk_d = scrub_chunk_q;
             scrub_wait_d = scrub_wait_q;
+            scrub_next = 1'b0;
+
+            // Scrubbing period is a power of two within 1 to 2^63
             scrub_period = hpdcache_uint64'((1 << cfg_scrub_period_i) - 1);
 
             //  build scrubber request
@@ -1461,31 +1465,8 @@ import hpdcache_pkg::*;
                 SCRUB_CHECK: begin
                     scrub_req_valid = 1'b1;
                     if (scrub_req_ready) begin
-                        if (scrub_last_chunk) begin
-                            if (scrub_last_set) begin
-                                scrub_set_d = 0;
-                            end else begin
-                                scrub_set_d = scrub_set_q + 1;
-                            end
-                            scrub_chunk_d = 0;
-                        end else begin
-                            scrub_chunk_d = scrub_chunk_q + 1;
-                        end
-
-                        if (!cfg_scrub_enable_i) begin
-                            scrub_fsm_d = SCRUB_IDLE;
-                        end else if (scrub_last_access) begin
-                            if (cfg_scrub_restart_i) begin
-                                scrub_set_d = 0;
-                                scrub_chunk_d = 0;
-                                scrub_fsm_d = SCRUB_CHECK;
-                            end else begin
-                                scrub_fsm_d = SCRUB_IDLE;
-                            end
-                        end else if (scrub_period != 0) begin
-                            scrub_wait_d = 0;
-                            scrub_fsm_d = SCRUB_WAIT;
-                        end
+                        scrub_wait_d = 0;
+                        scrub_fsm_d = SCRUB_WAIT;
                     end
                 end
                 SCRUB_WAIT: begin
@@ -1503,6 +1484,7 @@ import hpdcache_pkg::*;
                                 scrub_fsm_d = SCRUB_IDLE;
                             end
                         end else begin
+                            scrub_next = 1'b1;
                             scrub_fsm_d = SCRUB_CHECK;
                         end
                     end
@@ -1510,6 +1492,19 @@ import hpdcache_pkg::*;
                 default: begin
                 end
             endcase
+
+            if (scrub_next) begin
+                if (scrub_last_chunk) begin
+                    if (scrub_last_set) begin
+                        scrub_set_d = 0;
+                    end else begin
+                        scrub_set_d = scrub_set_q + 1;
+                    end
+                    scrub_chunk_d = 0;
+                end else begin
+                    scrub_chunk_d = scrub_chunk_q + 1;
+                end
+            end
         end
 
         always_ff @(posedge clk_i or negedge rst_ni)
