@@ -450,7 +450,7 @@ import hpdcache_pkg::*;
             if (st1_req_valid_i) begin
                 //  Check if the request in stage 1 has a conflict with one of the
                 //  request in the replay table.
-                rtab_check_o = ~st1_req_rtab_i & ~st1_fence;
+                rtab_check_o = ~st1_req_rtab_i & ~st1_fence & ~st1_req_is_scrub_i;
 
                 //  Check if the current request is aborted. If so, respond to the
                 //  core (when need_rsp is set) and set the aborted flag
