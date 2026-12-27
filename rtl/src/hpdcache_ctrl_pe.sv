@@ -571,7 +571,7 @@ import hpdcache_pkg::*;
 
                 //  Uncacheable load, store or AMO request
                 //  {{{
-                else if (st1_req_is_uncacheable_i) begin
+                else if (st1_req_is_uncacheable_i && !st1_req_is_scrub_i) begin
                     //  There are pending transactions which must be completed and the
                     //  request is not being replayed.
                     //  When an uncacheable request is replayed, it is guaranteed
