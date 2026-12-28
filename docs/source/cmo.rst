@@ -117,7 +117,7 @@ To issue a memory fence, the requester shall build the request as follows:
    * - ``core_req_o.need_rsp``
      - Indicates if the requester needs an acknowledgement when the operation is
        completed.
-   * - ``core_req_o.phys_indexed``
+   * - ``core_req_o.phys_tagged``
      - *Don't Care*
    * - ``core_req_o.addr_tag``
      - *Don't Care*
@@ -182,17 +182,17 @@ request as follows:
    * - ``core_req_o.need_rsp``
      - Indicates if the requester needs an acknowledgement when the operation is
        completed.
-   * - ``core_req_o.phys_indexed``
+   * - ``core_req_o.phys_tagged``
      - 1 if physical indexing, 0 if virtual indexing
    * - ``core_req_o.addr_tag``
-     - Most significant bits of the address if ``core_req_o.phys_indexed = 1``,
+     - Most significant bits of the address if ``core_req_o.phys_tagged = 1``,
        *Don't Care* otherwise
    * - ``core_req_o.pma.uncacheable``
      - *Don't Care*
    * - ``core_req_o.pma.io``
      - *Don't Care*
    * - ``core_req_tag_i``
-     - Most significant bits of the address if ``core_req_o.phys_indexed = 0``,
+     - Most significant bits of the address if ``core_req_o.phys_tagged = 0``,
        *Don't Care* otherwise
    * - ``core_req_pma_i.uncacheable``
      - *Don't Care*
@@ -248,7 +248,7 @@ invalidation of the HPDcache:
    * - ``core_req_o.need_rsp``
      - Indicates if the requester needs an acknowledgement when the operation is
        completed.
-   * - ``core_req_o.phys_indexed``
+   * - ``core_req_o.phys_tagged``
      - *Don't Care*
    * - ``core_req_o.addr_tag``
      - *Don't Care*
@@ -313,17 +313,17 @@ The requester shall build the request as follows to perform a prefetch:
    * - ``core_req_o.need_rsp``
      - Indicates if the requester needs an acknowledgement when the operation is
        completed.
-   * - ``core_req_o.phys_indexed``
+   * - ``core_req_o.phys_tagged``
      - 1 if physical indexing, 0 if virtual indexing
    * - ``core_req_o.addr_tag``
-     - Most significant bits of the address if ``core_req_o.phys_indexed = 1``,
+     - Most significant bits of the address if ``core_req_o.phys_tagged = 1``,
        *Don't Care* otherwise
    * - ``core_req_o.pma.uncacheable``
      - *Don't Care*
    * - ``core_req_o.pma.io``
      - *Don't Care*
    * - ``core_req_tag_i``
-     - Most significant bits of the address if ``core_req_o.phys_indexed = 0``,
+     - Most significant bits of the address if ``core_req_o.phys_tagged = 0``,
        *Don't Care* otherwise
    * - ``core_req_pma_i.uncacheable``
      - *Don't Care*

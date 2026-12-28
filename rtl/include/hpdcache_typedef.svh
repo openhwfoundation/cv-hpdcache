@@ -74,7 +74,7 @@
         __sid_t                           sid; \
         __tid_t                           tid; \
         logic                             need_rsp; \
-        logic                             phys_indexed; \
+        logic                             phys_tagged; \
         __tag_t                           addr_tag; \
         hpdcache_pkg::hpdcache_pma_t      pma; \
     }

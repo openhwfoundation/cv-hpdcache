@@ -163,7 +163,7 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
         t->req_sid = 0;
         t->req_tid = allocate_id();
         t->req_abort = false;
-        t->req_phys_indexed = false;
+        t->req_phys_tagged = false;
         t->req_wr_policy_hint = select_random_wr_policy(seg_wr_policy);
 
         //  Select address and size

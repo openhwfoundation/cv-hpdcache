@@ -144,7 +144,7 @@ import hpdcache_pkg::*;
            hpdcache_req_o.sid             = '0, // this is set when connecting to the dcache
            hpdcache_req_o.tid             = '0, // this is set by the wrapper of the prefetcher
            hpdcache_req_o.need_rsp        = 1'b1,
-           hpdcache_req_o.phys_indexed    = 1'b1,
+           hpdcache_req_o.phys_tagged     = 1'b1,
            hpdcache_req_o.addr_tag        = hpdcache_req_tag,
            hpdcache_req_o.pma.uncacheable = 1'b0,
            hpdcache_req_o.pma.io          = 1'b0;

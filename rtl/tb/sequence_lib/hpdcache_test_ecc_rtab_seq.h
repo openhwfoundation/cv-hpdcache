@@ -74,7 +74,7 @@ class hpdcache_test_ecc_rtab_seq : public hpdcache_test_sequence
         t->req_sid = 0;
         t->req_tid = allocate_id();
         t->req_need_rsp = need_rsp;
-        t->req_phys_indexed = true;
+        t->req_phys_tagged = true;
         t->req_uncacheable = false;
         t->req_abort = false;
         return t;

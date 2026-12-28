@@ -257,7 +257,7 @@ class trace_reader
         result->req_op = (unsigned)type_operation;
         result->req_need_rsp = get_bit(tmp, 2);
         result->req_uncacheable = get_bit(tmp, 1);
-        result->req_phys_indexed = true;
+        result->req_phys_tagged = true;
         result->req_io = result->req_uncacheable;
         result->req_abort = false;
     }
@@ -396,7 +396,7 @@ class trace_writer
     {
         unsigned bool_value = 0;
         bool_value = construct_bool_in_one_byte(t->get_need_resp(), bool_value);
-        bool_value = construct_bool_in_one_byte(t->is_phys_indexed(), bool_value);
+        bool_value = construct_bool_in_one_byte(t->is_phys_tagged(), bool_value);
         bool_value = construct_bool_in_one_byte(t->is_uncacheable(), bool_value);
         bool_value = construct_bool_in_one_byte(t->is_io(), bool_value);
         bool_value = construct_bool_in_one_byte(t->is_aborted(), bool_value);

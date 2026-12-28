@@ -100,7 +100,7 @@ class hpdcache_test_write_seq : public hpdcache_test_sequence
         t->req_sid = 0;
         t->req_tid = allocate_id();
         t->req_abort = false;
-        t->req_phys_indexed = false;
+        t->req_phys_tagged = false;
 
         uint32_t sz = create_random_size(t->is_amo() || t->is_amo_sc() || t->is_amo_lr());
 

@@ -330,6 +330,7 @@ import hpdcache_pkg::*;
     //  {{{
     // Pipeline Stage 0
     hpdcache_req_x_t         st0_req;
+    logic                    st0_req_is_phys_tagged;
     logic                    st0_req_is_uncacheable;
     logic                    st0_req_is_load;
     logic                    st0_req_is_scrub;
@@ -472,7 +473,7 @@ import hpdcache_pkg::*;
             st0_req = st0_rtab_pop_try_req.req;
 
             //  Requests in the RTAB have their address translated at allocation time
-            st0_req.req.phys_indexed = 1'b1;
+            st0_req.req.phys_tagged = 1'b1;
 
             //  Indicate that this request is being replayed
             st0_req.from_rtab = 1'b1;
@@ -481,7 +482,7 @@ import hpdcache_pkg::*;
             st0_req = scrub_req;
 
             //  Requests in the scrubber do not need address translation
-            st0_req.req.phys_indexed = 1'b1;
+            st0_req.req.phys_tagged = 1'b1;
 
             //  Indicate that this request comes from the scrubber
             st0_req.err_scrubbing = 1'b1;
@@ -522,7 +523,7 @@ import hpdcache_pkg::*;
     //  {{{
     always_comb
     begin : st1_req_pma_comb
-        st1_req_pma = st1_req_q.req.phys_indexed ? st1_req_q.req.pma : core_req_pma_i;
+        st1_req_pma = st1_req_q.req.phys_tagged ? st1_req_q.req.pma : core_req_pma_i;
 
         //  force uncacheable requests if the cache is disabled
         if (!cfg_enable_i) begin
@@ -541,7 +542,7 @@ import hpdcache_pkg::*;
     //         In case of replay or physically-indexed cache, the tag and PMA come
     //         from stage 0. Otherwise, this information come directly from the
     //         requester in stage 1
-    assign st1_req_tag = st1_req_q.req.phys_indexed ? st1_req_q.req.addr_tag : core_req_tag_i;
+    assign st1_req_tag = st1_req_q.req.phys_tagged ? st1_req_q.req.addr_tag : core_req_tag_i;
 
     always_comb
     begin : st1_req_comb
@@ -554,7 +555,7 @@ import hpdcache_pkg::*;
 
     //         A requester can ask to abort a request it initiated on the
     //         previous cycle (stage 0). Useful in case of TLB miss for example
-    assign st1_req_abort = core_req_abort_i & ~st1_req.req.phys_indexed;
+    assign st1_req_abort = core_req_abort_i & ~st1_req.req.phys_tagged;
 
     assign st1_req_is_uncacheable = ~cfg_enable_i | st1_req.req.pma.uncacheable;
 
@@ -611,6 +612,7 @@ import hpdcache_pkg::*;
         .refill_req_ready_o,
 
         .st0_req_is_error_i                 (st0_req.is_error),
+        .st0_req_is_phys_tagged_i           (st0_req.req.phys_tagged),
         .st0_req_is_uncacheable_i           (st0_req_is_uncacheable),
         .st0_req_need_rsp_i                 (st0_req.req.need_rsp),
         .st0_req_is_load_i                  (st0_req_is_load),
