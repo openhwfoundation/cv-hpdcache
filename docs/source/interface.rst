@@ -286,38 +286,38 @@ CRI Signal Description
      - Requester
      - Indicates if the request needs a response from the cache. When unset,
        the cache will not issue a response for the corresponding request
-   * - ``core_req_i.phys_indexed``
+   * - ``core_req_i.phys_tagged``
      - Requester
      - Indicates whether the access uses virtual (unset) or physical indexing
        (set)
    * - ``core_req_i.addr_tag``
      - Requester
      - Most significant bits of the target address of the request. It is only
-       valid when using physical indexing (``core_req_i.phys_indexed = 1``)
+       valid when using physical indexing (``core_req_i.phys_tagged = 1``)
    * - ``core_req_i.pma.uncacheable``
      - Requester
      - Indicates whether the access needs to be cached (unset) or not (set).
        Uncacheable accesses are directly forwarded to the memory. It is only
-       valid when using physical indexing (``core_req_i.phys_indexed = 1``)
+       valid when using physical indexing (``core_req_i.phys_tagged = 1``)
    * - ``core_req_i.pma.io``
      - Requester
      - Indicates whether the request targets input/output (IO) peripherals
        (set) or not (unset). IO accesses are directly forwarded to the memory.
        It is only valid when using physical indexing
-       (``core_req_i.phys_indexed = 1``)
+       (``core_req_i.phys_tagged = 1``)
    * - ``core_req_i.pma.wr_policy_hint``
      - Requester
      - Indicates whether the target cacheline shall be managed as write-back
        (write allocate) or write-through (write non-allocate).
        It is only valid when using physical indexing
-       (``core_req_i.phys_indexed = 1``)
+       (``core_req_i.phys_tagged = 1``)
    * - ``core_req_tag_i``
      - Requester
      - Most significant bits of the target address of the request. This signal
        must be delayed of 1 cycle after
        ``(core_req_valid_i & core_req_ready_o) = 1``.
        It is valid when using virtual indexing
-       (``core_req_i.phys_indexed = 0``)
+       (``core_req_i.phys_tagged = 0``)
    * - ``core_req_pma_i.uncacheable``
      - Requester
      - Indicates whether the access needs to be cached (unset) or not (set).
@@ -325,7 +325,7 @@ CRI Signal Description
        must be delayed of 1 cycle after
        ``(core_req_valid_i & core_req_ready_o) = 1``.
        It is only valid when using virtual indexing
-       (``core_req_i.phys_indexed = 0``)
+       (``core_req_i.phys_tagged = 0``)
    * - ``core_req_pma_i.io``
      - Requester
      - Indicates whether the access targets input/output (IO) peripherals (set)
@@ -333,13 +333,13 @@ CRI Signal Description
        signal must be delayed of 1 cycle after
        ``(core_req_valid_i & core_req_ready_o) = 1``.
        It is only valid when using virtual indexing
-       (``core_req_i.phys_indexed = 0``)
+       (``core_req_i.phys_tagged = 0``)
    * - ``core_req_pma_i.wr_policy_hint``
      - Requester
      - Indicates whether the target cacheline shall be managed as write-back
        (write allocate) or write-through (write non-allocate).
        It is only valid when using virtual indexing
-       (``core_req_i.phys_indexed = 0``)
+       (``core_req_i.phys_tagged = 0``)
 
 .. _tab_resp_channel_signals:
 
@@ -772,7 +772,7 @@ This kind of indexing is named **Virtually-Indexed Physically-Tagged (VIPT)**.
 
 The requester shall send the tag and PMAs the next cycle after the
 ``core_req_valid_i`` and ``core_req_ready_o`` signals were set to 1 and the
-``core_req_i.phys_indexed`` signal was set to 0.The number of bits of the
+``core_req_i.phys_tagged`` signal was set to 0.The number of bits of the
 address offset (``addr_offset``) depends on the number of cache sets
 (:math:`\scriptsize\mathsf{CONF\_HPDCACHE\_SETS}`) and the size of the cachelines
 (:math:`\scriptsize\mathsf{CONF\_HPDCACHE\_CL\_WIDTH/8}`).
@@ -781,7 +781,7 @@ address: the byte offset in the cacheline and the set index. Requests can be
 sent back-to-back with no idle cycle in-between.
 
 If requesters do not need virtual indexing, they can send the full address in
-the first cycle by setting the ``core_req_i.phys_indexed`` bit to 1. The address
+the first cycle by setting the ``core_req_i.phys_tagged`` bit to 1. The address
 offset and the tag shall be sent through the ``core_req_i.addr_offset`` and
 ``core_req_i.addr_tag``, respectively. A given requester is free to alternate
 between virtual and physical indexing on different clock cycles. Different
@@ -946,7 +946,7 @@ bit is set, the access is considered uncacheable. The
 ``core_req_i.pma.uncacheable`` signal shall be decoded when the
 ``core_req_valid_i`` signal is set to 1. The ``core_req_pma_i.uncacheable``
 shall be decoded when the ``core_req_valid_i``, ``core_req_ready_o`` and the
-``core_req_i.phys_indexed`` signals were set to 1 the previous cycle.
+``core_req_i.phys_tagged`` signals were set to 1 the previous cycle.
 
 .. admonition:: Caution
    :class: caution
@@ -980,7 +980,7 @@ The request interface drives the hint through the
 The ``core_req_i.pma.wr_policy_hint`` signal shall be decoded when the
 ``core_req_valid_i`` signal is set to 1. The ``core_req_pma_i.wr_policy_hint``
 shall be decoded when the ``core_req_valid_i``, ``core_req_ready_o`` and the
-``core_req_i.phys_indexed`` signals were set to 1 the previous cycle.
+``core_req_i.phys_tagged`` signals were set to 1 the previous cycle.
 
 The supported hints are detailed in :numref:`tab_req_wr_policy_hints`.
 
