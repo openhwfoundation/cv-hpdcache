@@ -55,7 +55,7 @@ class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
         t->req_wdata = 0x1122334455667788ULL;
         t->req_be = 0xff;
         t->req_tid = allocate_id();
-        t->req_phys_indexed = true;
+        t->req_phys_tagged = true;
         t->req_need_rsp = true;
         t->req_wr_policy_hint = T::HPDCACHE_WR_POLICY_WT;
         send_transaction(t, 0);

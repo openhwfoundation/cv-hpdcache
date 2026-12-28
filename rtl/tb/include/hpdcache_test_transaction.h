@@ -91,7 +91,7 @@ class hpdcache_test_transaction_req : public Transaction
     sc_bv<HPDCACHE_REQ_SRC_ID_WIDTH> req_sid;
     sc_bv<HPDCACHE_REQ_TRANS_ID_WIDTH> req_tid;
     bool req_need_rsp;
-    bool req_phys_indexed;
+    bool req_phys_tagged;
     bool req_uncacheable;
     bool req_io;
     hpdcache_wr_policy_hint_e req_wr_policy_hint;
@@ -108,7 +108,7 @@ class hpdcache_test_transaction_req : public Transaction
         req_sid = 0;
         req_tid = 0;
         req_need_rsp = false;
-        req_phys_indexed = false;
+        req_phys_tagged = false;
         req_uncacheable = false;
         req_io = false;
         req_wr_policy_hint = HPDCACHE_WR_POLICY_AUTO;
@@ -119,7 +119,7 @@ class hpdcache_test_transaction_req : public Transaction
 
     bool is_aborted() const { return req_abort; }
 
-    bool is_phys_indexed() const { return req_phys_indexed; }
+    bool is_phys_tagged() const { return req_phys_tagged; }
 
     bool is_uncacheable() const { return req_uncacheable; }
 
@@ -303,7 +303,7 @@ class hpdcache_test_transaction_req : public Transaction
             os << (req_uncacheable ? " / UNCACHED" : " / CACHED")
                << " / SIZE = " << req_size.to_string(SC_HEX)
                << (req_need_rsp ? " / NEED_RSP" : " / NO NEED_RSP")
-               << (req_phys_indexed ? " / PHYS_INDEXED" : " / VIRT_INDEXED");
+               << (req_phys_tagged ? " / PHYS_TAGGED" : " / VIRT_INDEXED");
 
             if (contains_data) {
                 os << " / WDATA = " << req_wdata.to_string(SC_HEX)

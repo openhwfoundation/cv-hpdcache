@@ -78,7 +78,7 @@ import hpdcache_pkg::*;
     input  logic                 [NUM_SNOOP_PORTS-1:0]  snoop_abort_i,
     input  hpdcache_req_offset_t [NUM_SNOOP_PORTS-1:0]  snoop_addr_offset_i,
     input  hpdcache_tag_t        [NUM_SNOOP_PORTS-1:0]  snoop_addr_tag_i,
-    input  logic                 [NUM_SNOOP_PORTS-1:0]  snoop_phys_indexed_i,
+    input  logic                 [NUM_SNOOP_PORTS-1:0]  snoop_phys_tagged_i,
     //  }}}
 
     //  Dcache interface
@@ -171,7 +171,7 @@ import hpdcache_pkg::*;
                 snoop_valid_q[j]       <= 1'b0;
                 snoop_addr_offset_q[j] <= '0;
             end else begin
-                if (snoop_phys_indexed_i[j]) begin
+                if (snoop_phys_tagged_i[j]) begin
                     snoop_valid_q[j]       <= snoop_valid_i[j];
                     snoop_addr_offset_q[j] <= snoop_addr_offset_i[j];
                 end
@@ -192,7 +192,7 @@ import hpdcache_pkg::*;
                 automatic hpdcache_req_offset_t snoop_offset;
                 automatic hpdcache_nline_t      snoop_nline;
 
-                if (snoop_phys_indexed_i[j]) begin
+                if (snoop_phys_tagged_i[j]) begin
                     snoop_valid  = snoop_valid_i[j];
                     snoop_offset = snoop_addr_offset_i[j];
                 end else begin
@@ -250,7 +250,7 @@ import hpdcache_pkg::*;
                hwpf_stride_arb_in_req[i].sid          = hpdcache_req_sid_i,
                hwpf_stride_arb_in_req[i].tid          = hpdcache_req_tid_t'(i),
                hwpf_stride_arb_in_req[i].need_rsp     = hwpf_stride_req[i].need_rsp,
-               hwpf_stride_arb_in_req[i].phys_indexed = hwpf_stride_req[i].phys_indexed,
+               hwpf_stride_arb_in_req[i].phys_tagged  = hwpf_stride_req[i].phys_tagged,
                hwpf_stride_arb_in_req[i].addr_tag     = '0,
                hwpf_stride_arb_in_req[i].pma          = '0;
     end

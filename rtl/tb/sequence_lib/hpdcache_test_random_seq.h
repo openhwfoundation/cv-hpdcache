@@ -200,7 +200,7 @@ class hpdcache_test_random_seq : public hpdcache_test_sequence
         t->req_sid = 0;
         t->req_tid = allocate_id();
         t->req_abort = false;
-        t->req_phys_indexed = false;
+        t->req_phys_tagged = false;
 
         //  Select write policy
         if (seg_wr_policy_random) {

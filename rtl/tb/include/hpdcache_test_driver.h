@@ -90,8 +90,8 @@ class hpdcache_test_driver : public Driver
     {
         const int unsigned PMA_POS = 0;
         const int unsigned TAG_POS = PMA_POS + HPDCACHE_REQ_PMA_WIDTH;
-        const int unsigned PHYS_INDEXED_POS = TAG_POS + HPDCACHE_TAG_WIDTH;
-        const int unsigned NEED_RSP_POS = PHYS_INDEXED_POS + HPDCACHE_REQ_PHYS_INDEXED_WIDTH;
+        const int unsigned PHYS_TAGGED_POS = TAG_POS + HPDCACHE_TAG_WIDTH;
+        const int unsigned NEED_RSP_POS = PHYS_TAGGED_POS + HPDCACHE_REQ_PHYS_TAGGED_WIDTH;
         const int unsigned TRANS_ID_POS = NEED_RSP_POS + HPDCACHE_REQ_NEED_RSP_WIDTH;
         const int unsigned SRC_ID_POS = TRANS_ID_POS + HPDCACHE_REQ_TRANS_ID_WIDTH;
         const int unsigned SIZE_POS = SRC_ID_POS + HPDCACHE_REQ_SRC_ID_WIDTH;
@@ -103,8 +103,8 @@ class hpdcache_test_driver : public Driver
 
         ret.range(PMA_POS + HPDCACHE_REQ_PMA_WIDTH - 1, PMA_POS) = core_get_req_pma(t);
         ret.range(TAG_POS + HPDCACHE_TAG_WIDTH - 1, TAG_POS) = core_get_req_tag(t);
-        ret.range(PHYS_INDEXED_POS + HPDCACHE_REQ_PHYS_INDEXED_WIDTH - 1, PHYS_INDEXED_POS) =
-            t->req_phys_indexed ? 1 : 0;
+        ret.range(PHYS_TAGGED_POS + HPDCACHE_REQ_PHYS_TAGGED_WIDTH - 1, PHYS_TAGGED_POS) =
+            t->req_phys_tagged ? 1 : 0;
         ret.range(NEED_RSP_POS + HPDCACHE_REQ_NEED_RSP_WIDTH - 1, NEED_RSP_POS) =
             t->req_need_rsp ? 1 : 0;
         ret.range(TRANS_ID_POS + HPDCACHE_REQ_TRANS_ID_WIDTH - 1, TRANS_ID_POS) = t->req_tid;
