@@ -42,6 +42,7 @@ import hpdcache_pkg::*;
     //   Pipeline stage 0
     //   {{{
     input  logic                   st0_req_is_error_i,
+    input  logic                   st0_req_is_phys_tagged_i,
     input  logic                   st0_req_is_uncacheable_i,
     input  logic                   st0_req_need_rsp_i,
     input  logic                   st0_req_is_load_i,
@@ -1329,22 +1330,21 @@ import hpdcache_pkg::*;
             //          This increases the power consumption in that cases, but
             //          removes the timing paths RAM-to-RAM between the cache
             //          directory and the data array.
+            //          In case of VIPT (not physically tagged), uncacheable flag
+            //          arrives on stage 1, hence the cache speculatively reads the
+            //          data (virtual index) on stage 0
             if ((core_req_ready_o | rtab_req_ready_o | scrub_req_ready_o)
                 && !st0_req_is_error_i)
             begin
                 // cacheable-only data read path
-                if(!st0_req_is_uncacheable_i) begin
+                if(!st0_req_is_phys_tagged_i || !st0_req_is_uncacheable_i) begin
                     if (HPDcacheCfg.u.lowLatency) begin
+                        st0_req_cachedata_read = st0_req_is_load_i;
                         if (HPDcacheCfg.u.eccEn) begin
-                            st0_req_cachedata_read = st0_req_is_load_i
-                                                | st0_req_is_pstore
-                                                | st0_req_is_pamo;
-
+                            st0_req_cachedata_read |= st0_req_is_pstore | st0_req_is_pamo;
                             if (HPDcacheCfg.u.eccScrubberEn) begin
                                 st0_req_cachedata_read |= st0_req_is_scrub_i;
                             end
-                        end else begin
-                            st0_req_cachedata_read = st0_req_is_load_i;
                         end
                     end
                 end
@@ -1356,9 +1356,7 @@ import hpdcache_pkg::*;
                     st0_req_is_store_i        |
                     st0_req_is_amo_i)
                 begin
-                    if(!st0_req_is_uncacheable_i) begin
-                        st0_req_mshr_check_o    = 1'b1;
-                    end
+                    st0_req_mshr_check_o = ~st0_req_is_phys_tagged_i | ~st0_req_is_uncacheable_i;
                     st0_req_cachedir_read_o = 1'b1;
                 end
 
