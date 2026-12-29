@@ -49,9 +49,13 @@ class hpdcache_test
     std::string file_name;
 
   private:
+    using rand_gen_t = std::default_random_engine;
+    using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen_t>;
+    using sequence_t = hpdcache_test_sequence<rand_gen_t>;
+    using scoreboard_t = hpdcache_test_scoreboard<rand_gen_t>;
     std::string covname;
     std::shared_ptr<VerilatedVcdSc> tf;
-    std::shared_ptr<hpdcache_test_sequence> seq;
+    std::shared_ptr<sequence_t> seq;
 
   public:
     hpdcache_test()
@@ -60,13 +64,18 @@ class hpdcache_test
     {
         top = std::make_shared<Vhpdcache_wrapper>("i_top");
         hpdcache_test_agent_i = std::make_shared<hpdcache_test_agent>("i_agent");
-        hpdcache_test_mem_resp_model_i = std::make_shared<hpdcache_test_mem_resp_model>("i_mem");
-        hpdcache_test_scoreboard_i = std::make_shared<hpdcache_test_scoreboard>("i_scoreboard");
+        hpdcache_test_mem_resp_model_i = std::make_shared<mem_resp_t>("i_mem");
+        hpdcache_test_scoreboard_i = std::make_shared<scoreboard_t>("i_scoreboard");
     }
 
     void build()
     {
         std::cout << "Building the testbench..." << std::endl;
+
+        if (random_seed == 0) {
+            this->set_random_seed(std::chrono::system_clock::now().time_since_epoch().count());
+        }
+        std::cout << "info: setting random seed to " << random_seed << std::endl;
 
         top->clk_i(clk_i);
         top->rst_ni(rst_ni);
@@ -223,8 +232,10 @@ class hpdcache_test
         hpdcache_test_scoreboard_i->evt_stall_i(evt_stall);
         hpdcache_test_scoreboard_i->no_inflight_requests_o(no_inflight_requests);
 
+        seq->set_random_seed(random_seed);
         seq->set_max_transactions(this->max_trans);
         seq->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
+        hpdcache_test_mem_resp_model_i->set_random_gen(seq->get_random_gen());
         hpdcache_test_agent_i->add_sequence(seq);
         hpdcache_test_scoreboard_i->set_sequence(seq);
         hpdcache_test_scoreboard_i->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
@@ -309,16 +320,16 @@ class hpdcache_test
         }
 
         if (seq_name == "random") {
-            seq = std::make_shared<hpdcache_test_random_seq>("random");
+            seq = std::make_shared<hpdcache_test_random_seq<rand_gen_t>>("random");
         } else if (seq_name == "read") {
-            seq = std::make_shared<hpdcache_test_read_seq>("read");
+            seq = std::make_shared<hpdcache_test_read_seq<rand_gen_t>>("read");
         } else if (seq_name == "write") {
-            seq = std::make_shared<hpdcache_test_write_seq>("write");
+            seq = std::make_shared<hpdcache_test_write_seq<rand_gen_t>>("write");
         } else if (seq_name == "unique_set") {
-            seq = std::make_shared<hpdcache_test_unique_set_seq>("unique_set");
+            seq = std::make_shared<hpdcache_test_unique_set_seq<rand_gen_t>>("unique_set");
         } else if (seq_name == "wbuf_threshold") {
-            auto s = std::make_shared<hpdcache_test_wbuf_threshold_seq>("wbuf_threshold",
-                                                                        cfg_wbuf_threshold);
+            auto s = std::make_shared<hpdcache_test_wbuf_threshold_seq<rand_gen_t>>(
+                "wbuf_threshold", cfg_wbuf_threshold);
             s->wbuf_empty_i(wbuf_empty);
             s->mem_req_write_valid_i(mem_req_write_valid);
             s->mem_req_write_ready_i(mem_req_write_ready);
@@ -326,13 +337,24 @@ class hpdcache_test
             s->mem_resp_write_ready_i(mem_resp_write_ready);
             seq = s;
         } else if (seq_name == "ecc_rtab") {
-            seq = std::make_shared<hpdcache_test_ecc_rtab_seq>("ecc_rtab");
+            seq = std::make_shared<hpdcache_test_ecc_rtab_seq<rand_gen_t>>("ecc_rtab");
         } else if (seq_name == "from_trace") {
-            seq = std::make_shared<hpdcache_test_from_trace_seq>("from_trace", file_name);
+            seq =
+                std::make_shared<hpdcache_test_from_trace_seq<rand_gen_t>>("from_trace", file_name);
         } else {
             std::cout << "error: sequence " << seq_name << " not found" << std::endl;
             exit(EXIT_FAILURE);
         }
+    }
+
+    void set_random_seed(unsigned long seed)
+    {
+        if (seed == 0) {
+            std::cout << "error: random seed must be greater than 0" << std::endl;
+            exit(EXIT_FAILURE);
+        }
+        random_seed = seed;
+        srand(seed);
     }
 
     void trace(const std::string tracename)
@@ -365,8 +387,9 @@ class hpdcache_test
   private:
     std::shared_ptr<Vhpdcache_wrapper> top;
     std::shared_ptr<hpdcache_test_agent> hpdcache_test_agent_i;
-    std::shared_ptr<hpdcache_test_mem_resp_model> hpdcache_test_mem_resp_model_i;
-    std::shared_ptr<hpdcache_test_scoreboard> hpdcache_test_scoreboard_i;
+    std::shared_ptr<mem_resp_t> hpdcache_test_mem_resp_model_i;
+    std::shared_ptr<scoreboard_t> hpdcache_test_scoreboard_i;
+    unsigned long random_seed{0};
 
     sc_core::sc_signal<bool> clk_i;
     sc_core::sc_signal<bool> rst_ni;
@@ -495,9 +518,7 @@ int sc_main(int argc, char **argv)
             test.max_trans = atoll(optarg);
             break;
         case 'r': {
-            unsigned long int seed = strtol(optarg, NULL, 0);
-            std::cout << "info: setting random seed to " << seed << std::endl;
-            srand(seed);
+            test.set_random_seed(strtol(optarg, NULL, 0));
             break;
         }
         case 't':

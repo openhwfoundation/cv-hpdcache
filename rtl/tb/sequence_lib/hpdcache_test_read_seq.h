@@ -34,13 +34,18 @@
 #include "hpdcache_test_range_distribution.h"
 #include "hpdcache_test_sequence.h"
 
-class hpdcache_test_read_seq : public hpdcache_test_sequence
+template <class rand_gen = std::default_random_engine,
+          class sequence_t = hpdcache_test_sequence<rand_gen>>
+class hpdcache_test_read_seq : public sequence_t
 {
+  private:
+    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
+
   public:
-    hpdcache_test_read_seq(sc_core::sc_module_name nm) : hpdcache_test_sequence(nm, "read_seq")
+    hpdcache_test_read_seq(sc_core::sc_module_name nm) : sequence_t(nm, "read_seq")
     {
         SC_THREAD(run);
-        sensitive << clk_i.pos();
+        sc_module::sensitive << sequence_t::clk_i.pos();
 
         seg.set_base(0x00000000ULL);
         seg.set_length(0x00080000ULL);
@@ -48,8 +53,7 @@ class hpdcache_test_read_seq : public hpdcache_test_sequence
     }
 
   private:
-    hpdcache_test_sequence::hpdcache_test_memory_segment seg;
-    std::default_random_engine rg;
+    typename sequence_t::hpdcache_test_memory_segment seg;
     std::uniform_int_distribution<uint32_t> size_dist{0, 3};
     std::uniform_int_distribution<uint64_t> addr_dist;
     const unsigned int HPDCACHE_REQ_DATA_BYTES = HPDCACHE_REQ_DATA_WIDTH / 8;
@@ -60,35 +64,34 @@ class hpdcache_test_read_seq : public hpdcache_test_sequence
 
     inline uint32_t create_random_size(bool is_amo)
     {
-        return is_amo ? std::uniform_int_distribution<uint32_t>(2, 3)(rg) : size_dist(rg);
+        return is_amo ? std::uniform_int_distribution<uint32_t>(2, 3)(sequence_t::rg)
+                      : size_dist(sequence_t::rg);
     }
 
     void send_transaction(std::shared_ptr<hpdcache_test_transaction_req> t)
     {
         // send transaction to the driver
-        transaction_fifo_o->write(t);
+        Sequence::transaction_fifo_o->write(t);
 
         // wait and consume driver acknowledgement (this is blocking)
-        transaction_ret_i.read();
+        Sequence::transaction_ret_i.read();
 
         // release the previously used transaction object
-        release_transaction<hpdcache_test_transaction_req>(t);
-
-        // add some random delay between two consecutive commands
+        Sequence::release_transaction<hpdcache_test_transaction_req>(t);
     }
 
     std::shared_ptr<hpdcache_test_transaction_req> create_random_transaction()
     {
         std::shared_ptr<hpdcache_test_transaction_req> t;
 
-        while (!is_available_id())
+        while (!sequence_t::is_available_id())
             wait();
 
-        t = acquire_transaction<hpdcache_test_transaction_req>();
+        t = Sequence::acquire_transaction<hpdcache_test_transaction_req>();
         t->req_op = hpdcache_test_transaction_req::HPDCACHE_REQ_LOAD;
         t->req_wdata = 0;
         t->req_sid = 0;
-        t->req_tid = allocate_id();
+        t->req_tid = sequence_t::allocate_id();
         t->req_abort = false;
         t->req_phys_tagged = false;
 
@@ -97,7 +100,7 @@ class hpdcache_test_read_seq : public hpdcache_test_sequence
         uint64_t base = seg.get_base();
         uint64_t length = seg.get_length();
         uint32_t bytes = 1 << sz;
-        uint64_t address = ((base + (addr_dist(rg) % length)) / bytes) * bytes;
+        uint64_t address = ((base + (addr_dist(sequence_t::rg) % length)) / bytes) * bytes;
         uint32_t offset = address % HPDCACHE_REQ_DATA_BYTES;
 
         t->req_addr = address;
@@ -111,13 +114,12 @@ class hpdcache_test_read_seq : public hpdcache_test_sequence
 
     void run()
     {
-        while (rst_ni == 0)
+        while (sequence_t::rst_ni == 0)
             wait();
 
-        std::shared_ptr<hpdcache_test_mem_resp_model_base> mem_resp_model =
-            this->get_mem_resp_model();
+        std::shared_ptr<mem_resp_t> mem_resp_model = this->get_mem_resp_model();
 
-        hpdcache_test_range_distribution<int> no_delay;
+        hpdcache_test_range_distribution<int, rand_gen> no_delay;
         no_delay.add_value_weight(0, 0, 1);
 
         mem_resp_model->set_ra_ready_delay_distribution(no_delay);
@@ -135,7 +137,7 @@ class hpdcache_test_read_seq : public hpdcache_test_sequence
         }
 
         //  ask the driver to stop
-        transaction_fifo_o->write(nullptr);
+        Sequence::transaction_fifo_o->write(nullptr);
     }
 };
 

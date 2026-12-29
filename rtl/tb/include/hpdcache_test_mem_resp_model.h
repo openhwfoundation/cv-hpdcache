@@ -37,7 +37,8 @@
 
 #define DEBUG_HPDCACHE_TEST_MEM_RESP_MODEL 1
 
-class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_resp_model_base
+template <class rand_gen, class base_t = hpdcache_test_mem_resp_model_base<rand_gen>>
+class hpdcache_test_mem_resp_model : public sc_module, public base_t
 {
   public:
     sc_in<bool> clk_i;
@@ -93,8 +94,12 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
 #endif
 
   public:
-    hpdcache_test_mem_resp_model(sc_module_name nm)
-        : sc_module(nm), hpdcache_test_mem_resp_model_base(std::string(nm))
+    bool check_verbosity(sc_core::sc_verbosity verbosity)
+    {
+        return (sc_core::sc_report_handler::get_verbosity_level() >= verbosity);
+    }
+
+    hpdcache_test_mem_resp_model(sc_module_name nm) : sc_module(nm), base_t(std::string(nm))
     {
         SC_THREAD(read_process);
         sensitive << clk_i.neg();
@@ -131,7 +136,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         req.cacheable = mem_req_read_cacheable_i.read();
         sb_mem_read_req_o.write(req); // send request to scoreboard
 
-        for (int i = 0, delay = ra_ready_delay.rand(); i < delay; i++)
+        for (int i = 0, delay = base_t::ra_ready_delay.rand(); i < delay; i++)
             wait();
 
         mem_req_read_ready_o.write(true);
@@ -142,12 +147,12 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         //  response with the error flag asserted
         uint64_t addr = req.addr;
         uint64_t end_addr = addr + (1ULL << req.size);
-        if (within_error_region(addr, end_addr)) {
+        if (base_t::within_error_region(addr, end_addr)) {
             for (int i = 0; i < (req.len + 1); i++) {
                 resp.error = 1;
                 resp.id = req.id;
                 resp.last = (i == req.len);
-                while (!read_resp_fifo.nb_write(resp))
+                while (!base_t::read_resp_fifo.nb_write(resp))
                     wait();
             }
             return;
@@ -160,16 +165,16 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
 
         if (req.is_ldex()) {
             const uint64_t n = 1 << req.size;
-            excl_buf_m[req.id].valid = true;
-            excl_buf_m[req.id].base_addr = addr;
-            excl_buf_m[req.id].end_addr = addr + n;
+            base_t::excl_buf_m[req.id].valid = true;
+            base_t::excl_buf_m[req.id].base_addr = addr;
+            base_t::excl_buf_m[req.id].end_addr = addr + n;
         }
 
         for (int i = 0; i < (req.len + 1); i++) {
             for (int w = 0; w < words; w++) {
                 uint64_t word_addr = (addr >> 3) + w;
-                uint64_t ld_data = memory_m->readMemory(word_addr);
-                uint64_t r = word_addr % MEM_NOC_DATA_WORDS;
+                uint64_t ld_data = base_t::memory_m->readMemory(word_addr);
+                uint64_t r = word_addr % base_t::MEM_NOC_DATA_WORDS;
                 resp.data.range((r + 1) * 64 - 1, r * 64) = ld_data;
 
 #if DEBUG_HPDCACHE_TEST_MEM_RESP_MODEL
@@ -186,7 +191,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
             resp.error = 0;
             resp.id = req.id;
             resp.last = (i == req.len);
-            while (!read_resp_fifo.nb_write(resp))
+            while (!base_t::read_resp_fifo.nb_write(resp))
                 wait();
 
             addr = ((addr >> 3) + words) << 3;
@@ -205,40 +210,40 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         bool excl_ok = false;
 
         unsigned int atop = req.atomic;
-        bool is_amo = ((command == hpdcache_mem_command_e::HPDCACHE_MEM_ATOMIC) &&
-                       (atop != hpdcache_mem_atomic_e::HPDCACHE_MEM_ATOMIC_STEX));
+        bool is_amo = ((command == base_t::hpdcache_mem_command_e::HPDCACHE_MEM_ATOMIC) &&
+                       (atop != base_t::hpdcache_mem_atomic_e::HPDCACHE_MEM_ATOMIC_STEX));
 
         //  check if the address is in an error segment. If it is, send a
         //  response with the error flag asserted
-        if (within_error_region(addr, end_addr)) {
+        if (base_t::within_error_region(addr, end_addr)) {
             if (is_amo) {
                 hpdcache_test_transaction_mem_read_resp read_resp;
                 read_resp.data = 0;
                 read_resp.error = 0;
                 read_resp.id = req.id;
                 read_resp.last = true;
-                while (!read_resp_fifo.nb_write(read_resp))
+                while (!base_t::read_resp_fifo.nb_write(read_resp))
                     wait();
             }
 
             resp.is_atomic = 0;
             resp.error = 1;
             resp.id = req.id;
-            while (!write_resp_fifo.nb_write(resp))
+            while (!base_t::write_resp_fifo.nb_write(resp))
                 wait();
             return;
         }
 
         if (req.is_stex()) {
-            excl_reservation_buf_t &e = excl_buf_m[req.id];
+            typename base_t::excl_reservation_buf_t &e = base_t::excl_buf_m[req.id];
             if (e.valid) {
                 e.valid = false;
-                excl_ok = within_region(addr, end_addr, e.base_addr, e.end_addr);
+                excl_ok = base_t::within_region(addr, end_addr, e.base_addr, e.end_addr);
             }
         }
 
         //  compute the AMO result
-        uint64_t word = word_addr % MEM_NOC_DATA_WORDS;
+        uint64_t word = word_addr % base_t::MEM_NOC_DATA_WORDS;
         uint64_t ld_data;
         uint64_t st_data;
         uint64_t amo_result;
@@ -246,14 +251,14 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         if (is_amo) {
             unsigned offset = (addr % 8) * 8;
 
-            ld_data = memory_m->readMemory(word_addr);
+            ld_data = base_t::memory_m->readMemory(word_addr);
             st_data = req.data.range((word + 1) * 64 - 1, word * 64).to_uint64();
             if (bytes == 4) {
                 ld_data = static_cast<uint32_t>(ld_data >> offset);
                 st_data = static_cast<uint32_t>(st_data >> offset);
             }
-            amo_result =
-                compute_amo(static_cast<hpdcache_mem_atomic_e>(atop), ld_data, st_data, bytes);
+            amo_result = base_t::compute_amo(
+                static_cast<typename base_t::hpdcache_mem_atomic_e>(atop), ld_data, st_data, bytes);
             if (offset) {
                 ld_data <<= offset;
                 st_data <<= offset;
@@ -288,7 +293,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
 
                 st_data =
                     is_amo ? amo_result : req.data.range((i + 1) * 64 - 1, i * 64).to_uint64();
-                memory_m->writeMemory(word_addr + w, st_data, be);
+                base_t::memory_m->writeMemory(word_addr + w, st_data, be);
 
 #if DEBUG_HPDCACHE_TEST_MEM_RESP_MODEL
                 if (check_verbosity(sc_core::SC_DEBUG)) {
@@ -310,7 +315,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
                 read_resp.error = 0;
                 read_resp.id = req.id;
                 read_resp.last = true;
-                while (!read_resp_fifo.nb_write(read_resp))
+                while (!base_t::read_resp_fifo.nb_write(read_resp))
                     wait();
             }
         }
@@ -319,7 +324,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         resp.is_atomic = req.is_stex() && excl_ok;
         resp.error = 0;
         resp.id = req.id;
-        while (!write_resp_fifo.nb_write(resp))
+        while (!base_t::write_resp_fifo.nb_write(resp))
             wait();
     }
 
@@ -329,9 +334,9 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
 
         mem_resp_read_valid_o.write(false);
         for (;;) {
-            while (!read_resp_fifo.nb_read(read_resp))
+            while (!base_t::read_resp_fifo.nb_read(read_resp))
                 wait();
-            for (int i = 0, delay = rd_valid_delay.rand(); i < delay; i++)
+            for (int i = 0, delay = base_t::rd_valid_delay.rand(); i < delay; i++)
                 wait();
             sb_mem_read_resp_o.write(read_resp); // send response to scoreboard
             mem_resp_read_valid_o.write(true);
@@ -352,9 +357,9 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
 
         mem_resp_write_valid_o.write(false);
         for (;;) {
-            while (!write_resp_fifo.nb_read(resp))
+            while (!base_t::write_resp_fifo.nb_read(resp))
                 wait();
-            for (int i = 0, delay = wb_valid_delay.rand(); i < delay; i++)
+            for (int i = 0, delay = base_t::wb_valid_delay.rand(); i < delay; i++)
                 wait();
             sb_mem_write_resp_o.write(resp); // send response to scoreboard
             mem_resp_write_valid_o.write(true);
@@ -385,7 +390,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         //
         //  This process consumes beats on the Write Channel
         //
-        mem_write_req_flit_t r;
+        typename base_t::mem_write_req_flit_t r;
         for (;;) {
             mem_req_write_ready_o.write(false);
 
@@ -394,7 +399,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
                 wait();
 
             //  Wait for a random delay before setting the ready signal
-            for (int i = 0, delay = wa_ready_delay.rand(); i < delay; ++i)
+            for (int i = 0, delay = base_t::wa_ready_delay.rand(); i < delay; ++i)
                 wait();
 
             //  Set the ready signal
@@ -408,7 +413,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
             r.command = mem_req_write_command_i.read().to_uint();
             r.atomic = mem_req_write_atomic_i.read().to_uint();
             r.cacheable = mem_req_write_cacheable_i.read();
-            while (!write_req_fifo.nb_write(r))
+            while (!base_t::write_req_fifo.nb_write(r))
                 wait();
 
             wait();
@@ -420,7 +425,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
         //
         //  This process consumes beats on the Write Data Channel
         //
-        mem_write_req_data_flit_t r;
+        typename base_t::mem_write_req_data_flit_t r;
         for (;;) {
             mem_req_write_data_ready_o.write(false);
 
@@ -429,7 +434,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
                 wait();
 
             //  Wait for a random delay before setting the ready signal
-            for (int i = 0, delay = wd_ready_delay.rand(); i < delay; ++i)
+            for (int i = 0, delay = base_t::wd_ready_delay.rand(); i < delay; ++i)
                 wait();
 
             //  Set the ready signal
@@ -438,7 +443,7 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
             r.data = mem_req_write_data_i.read();
             r.be = mem_req_write_be_i.read();
             r.last = mem_req_write_last_i.read();
-            while (!write_req_data_fifo.nb_write(r))
+            while (!base_t::write_req_data_fifo.nb_write(r))
                 wait();
 
             wait();
@@ -447,14 +452,14 @@ class hpdcache_test_mem_resp_model : public sc_module, public hpdcache_test_mem_
 
     void write_process()
     {
-        mem_write_req_flit_t req_meta;
-        mem_write_req_data_flit_t req_data;
+        typename base_t::mem_write_req_flit_t req_meta;
+        typename base_t::mem_write_req_data_flit_t req_data;
         hpdcache_test_transaction_mem_write_req req;
 
         for (;;) {
-            while (!write_req_fifo.nb_read(req_meta))
+            while (!base_t::write_req_fifo.nb_read(req_meta))
                 wait();
-            while (!write_req_data_fifo.nb_read(req_data))
+            while (!base_t::write_req_data_fifo.nb_read(req_data))
                 wait();
             wait();
 

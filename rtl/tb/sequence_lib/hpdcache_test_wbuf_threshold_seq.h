@@ -7,7 +7,9 @@
 #include "hpdcache_test_range_distribution.h"
 #include "hpdcache_test_sequence.h"
 
-class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
+template <class rand_gen = std::default_random_engine,
+          class sequence_t = hpdcache_test_sequence<rand_gen>>
+class hpdcache_test_wbuf_threshold_seq : public sequence_t
 {
   public:
     sc_core::sc_in<bool> wbuf_empty_i;
@@ -18,12 +20,12 @@ class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
 
     hpdcache_test_wbuf_threshold_seq(sc_core::sc_module_name nm,
                                      sc_core::sc_signal<sc_bv<3>> &threshold)
-        : hpdcache_test_sequence(nm, "wbuf_threshold_seq"), threshold(threshold)
+        : sequence_t(nm, "wbuf_threshold_seq"), threshold(threshold)
     {
         SC_THREAD(run);
-        sensitive << clk_i.pos();
+        sc_module::sensitive << Sequence::clk_i.pos();
         SC_METHOD(monitor);
-        sensitive << clk_i.pos();
+        sc_module::sensitive << Sequence::clk_i.pos();
     }
 
   private:
@@ -38,7 +40,7 @@ class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
 
     void monitor()
     {
-        if (!rst_ni.read())
+        if (!Sequence::rst_ni.read())
             return;
         if (mem_req_write_valid_i.read() && mem_req_write_ready_i.read())
             write_requests++;
@@ -48,18 +50,18 @@ class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
 
     void send(T::hpdcache_req_op_e op)
     {
-        auto t = acquire_transaction<T>();
+        auto t = Sequence::acquire_transaction<T>();
         t->req_op = op;
         t->req_addr = 0x100;
         t->req_size = 3;
         t->req_wdata = 0x1122334455667788ULL;
         t->req_be = 0xff;
-        t->req_tid = allocate_id();
+        t->req_tid = sequence_t::allocate_id();
         t->req_phys_tagged = true;
         t->req_need_rsp = true;
         t->req_wr_policy_hint = T::HPDCACHE_WR_POLICY_WT;
-        send_transaction(t, 0);
-        while (ids_size())
+        sequence_t::send_transaction(t, 0);
+        while (sequence_t::ids_size())
             wait();
         wait();
     }
@@ -93,11 +95,11 @@ class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
 
     void run()
     {
-        while (rst_ni == 0)
+        while (Sequence::rst_ni == 0)
             wait();
-        hpdcache_test_range_distribution<int> no_delay;
+        hpdcache_test_range_distribution<int, rand_gen> no_delay;
         no_delay.add_value_weight(0, 0, 1);
-        auto mem = get_mem_resp_model();
+        auto mem = sequence_t::get_mem_resp_model();
         mem->set_wa_ready_delay_distribution(no_delay);
         mem->set_wd_ready_delay_distribution(no_delay);
         mem->set_wb_valid_delay_distribution(no_delay);
@@ -106,7 +108,7 @@ class hpdcache_test_wbuf_threshold_seq : public hpdcache_test_sequence
         check_timeout(7, 7);
         check_timeout(7, 1);
         check_timeout(0, 0);
-        transaction_fifo_o->write(nullptr);
+        Sequence::transaction_fifo_o->write(nullptr);
     }
 };
 
