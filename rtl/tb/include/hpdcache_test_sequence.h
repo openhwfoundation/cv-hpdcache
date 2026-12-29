@@ -33,8 +33,11 @@
 #include "hpdcache_test_transaction.h"
 #include "sequence.h"
 
+template <class rand_gen = std::default_random_engine>
 class hpdcache_test_sequence : public Sequence
 {
+  private:
+    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
     const int HPDCACHE_REQ_MAX_TRANS_ID = 1 << HPDCACHE_REQ_TRANS_ID_WIDTH;
 
   public:
@@ -131,6 +134,10 @@ class hpdcache_test_sequence : public Sequence
         this->max_transactions = max_transactions;
     }
 
+    void set_random_seed(unsigned long seed) { rg.seed(seed); }
+
+    rand_gen *get_random_gen() { return &rg; }
+
     std::list<unsigned int>::const_iterator ids_cbegin() { return ids.cbegin(); }
 
     std::list<unsigned int>::const_iterator ids_cend() { return ids.cend(); }
@@ -139,15 +146,9 @@ class hpdcache_test_sequence : public Sequence
 
     size_t ids_size() { return ids.size(); }
 
-    void set_mem_resp_model(std::shared_ptr<hpdcache_test_mem_resp_model_base> p)
-    {
-        mem_resp_model = p;
-    }
+    void set_mem_resp_model(std::shared_ptr<mem_resp_t> p) { mem_resp_model = p; }
 
-    std::shared_ptr<hpdcache_test_mem_resp_model_base> get_mem_resp_model()
-    {
-        return mem_resp_model;
-    }
+    std::shared_ptr<mem_resp_t> get_mem_resp_model() { return mem_resp_model; }
 
     void send_transaction(std::shared_ptr<hpdcache_test_transaction_req> t, int delay = 1)
     {
@@ -185,8 +186,9 @@ class hpdcache_test_sequence : public Sequence
     std::list<unsigned int> ids;
     std::string name;
     size_t max_transactions;
+    rand_gen rg;
 
-    std::shared_ptr<hpdcache_test_mem_resp_model_base> mem_resp_model;
+    std::shared_ptr<mem_resp_t> mem_resp_model;
 };
 
 #endif // __HPDCACHE_TEST_SEQUENCE_H__

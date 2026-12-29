@@ -34,60 +34,67 @@
 #include "hpdcache_test_range_distribution.h"
 #include "hpdcache_test_sequence.h"
 
-class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
+template <class rand_gen = std::default_random_engine,
+          class sequence_t = hpdcache_test_sequence<rand_gen>>
+class hpdcache_test_unique_set_seq : public sequence_t
 {
+    using mem_seg_t = typename sequence_t::hpdcache_test_memory_segment;
+    using op_dist_t =
+        hpdcache_test_enum_distribution<hpdcache_test_transaction_req::hpdcache_req_op_e, rand_gen>;
+    using wr_policy_t =
+        hpdcache_test_enum_distribution<hpdcache_test_transaction_req::hpdcache_wr_policy_hint_e,
+                                        rand_gen>;
+
   public:
     hpdcache_test_unique_set_seq(sc_core::sc_module_name nm)
-        : hpdcache_test_sequence(nm, "unique_set_seq"), amo_sc_do_dist(.75), need_rsp_dist(.95),
+        : sequence_t(nm, "unique_set_seq"), amo_sc_do_dist(.75), need_rsp_dist(.95),
           size_dist(0, LOG2_REQ_DATA_BYTES)
     {
         SC_THREAD(run);
-        sensitive << clk_i.pos();
+        sc_module::sensitive << Sequence::clk_i.pos();
 
         seg[0].set_base(0x00000000ULL);
         seg[0].set_length(0x00004000ULL);
         seg[0].set_uncached(false);
         seg[0].set_amo_supported(true);
-        seg[0].set_wr_policy_hint(hpdcache_test_memory_segment::WR_POLICY_RANDOM);
+        seg[0].set_wr_policy_hint(mem_seg_t::WR_POLICY_RANDOM);
 
         seg[1].set_base(0x40004000ULL);
         seg[1].set_length(0x00004000ULL);
         seg[1].set_uncached(false);
         seg[1].set_amo_supported(true);
-        seg[1].set_wr_policy_hint(hpdcache_test_memory_segment::WR_POLICY_WB);
+        seg[1].set_wr_policy_hint(mem_seg_t::WR_POLICY_WB);
 
         seg[2].set_base(0x80008000ULL);
         seg[2].set_length(0x00004000ULL);
         seg[2].set_uncached(false);
         seg[3].set_amo_supported(true);
-        seg[3].set_wr_policy_hint(hpdcache_test_memory_segment::WR_POLICY_WT);
+        seg[3].set_wr_policy_hint(mem_seg_t::WR_POLICY_WT);
 
         seg[3].set_base(0xC000C000ULL);
         seg[3].set_length(0x00004000ULL);
         seg[3].set_uncached(false);
         seg[3].set_amo_supported(true);
-        seg[3].set_wr_policy_hint(hpdcache_test_memory_segment::WR_POLICY_AUTO);
+        seg[3].set_wr_policy_hint(mem_seg_t::WR_POLICY_AUTO);
 
         init_distributions();
     }
 
   private:
-    hpdcache_test_sequence::hpdcache_test_memory_segment seg[4];
+    typename sequence_t::hpdcache_test_memory_segment seg[4];
     uint64_t set;
-    std::default_random_engine rg;
     std::uniform_int_distribution<uint32_t> data_dist;
     std::uniform_int_distribution<uint64_t> addr_dist;
-    hpdcache_test_range_distribution<int> delay_dist;
+    hpdcache_test_range_distribution<int, rand_gen> delay_dist;
     std::bernoulli_distribution amo_sc_do_dist;
     std::bernoulli_distribution need_rsp_dist;
     std::uniform_int_distribution<uint32_t> size_dist;
     std::uniform_int_distribution<uint64_t> set_dist{0, HPDCACHE_SETS - 1};
     std::uniform_int_distribution<int> lrsc_inbetween_instrs_dist{0, 10};
-    hpdcache_test_enum_distribution<int> seg_dist;
-    hpdcache_test_enum_distribution<hpdcache_test_transaction_req::hpdcache_wr_policy_hint_e>
-        wr_policy_dist;
-    hpdcache_test_enum_distribution<hpdcache_test_transaction_req::hpdcache_req_op_e> op_dist;
-    hpdcache_test_enum_distribution<hpdcache_test_transaction_req::hpdcache_req_op_e> op_amo_dist;
+    hpdcache_test_enum_distribution<int, rand_gen> seg_dist;
+    wr_policy_t wr_policy_dist;
+    op_dist_t op_dist;
+    op_dist_t op_amo_dist;
     static constexpr unsigned int REQ_DATA_BYTES = HPDCACHE_REQ_DATA_WIDTH / 8;
     static constexpr unsigned int LOG2_REQ_DATA_BYTES = HPDCACHE_TEST_DEFS_LOG2(REQ_DATA_BYTES);
 
@@ -99,14 +106,14 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
     {
         sc_bv<HPDCACHE_REQ_DATA_WIDTH> ret;
         for (int i = 0; i < HPDCACHE_REQ_DATA_WIDTH / 32; i++) {
-            ret.range((i + 1) * 32 - 1, i * 32) = data_dist(rg);
+            ret.range((i + 1) * 32 - 1, i * 32) = data_dist(sequence_t::rg);
         }
         return ret;
     }
 
     inline uint32_t create_random_size(bool is_amo)
     {
-        uint32_t ret = size_dist(rg);
+        uint32_t ret = size_dist(sequence_t::rg);
         if (is_amo) {
             return (ret >= 3) ? 3 : 2;
         }
@@ -118,18 +125,18 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
         static const uint64_t _set_mask = ((1 << HPDCACHE_SET_WIDTH) - 1);
         static const uint64_t set_mask = _set_mask << HPDCACHE_CL_OFFSET_WIDTH;
         uint64_t address;
-        address = ((seg_base + (addr_dist(rg) % seg_length)) / bytes) * bytes;
+        address = ((seg_base + (addr_dist(sequence_t::rg) % seg_length)) / bytes) * bytes;
         return (address & ~set_mask) | (set << HPDCACHE_CL_OFFSET_WIDTH);
     }
 
     inline hpdcache_test_transaction_req::hpdcache_wr_policy_hint_e
-    select_random_wr_policy(hpdcache_test_memory_segment::wr_policy_e seg_wr_policy)
+    select_random_wr_policy(typename mem_seg_t::wr_policy_e seg_wr_policy)
     {
-        if (seg_wr_policy == hpdcache_test_memory_segment::WR_POLICY_RANDOM) {
+        if (seg_wr_policy == mem_seg_t::WR_POLICY_RANDOM) {
             return wr_policy_dist.rand();
-        } else if (seg_wr_policy == hpdcache_test_memory_segment::WR_POLICY_WB) {
+        } else if (seg_wr_policy == mem_seg_t::WR_POLICY_WB) {
             return hpdcache_test_transaction_req::HPDCACHE_WR_POLICY_WB;
-        } else if (seg_wr_policy == hpdcache_test_memory_segment::WR_POLICY_WT) {
+        } else if (seg_wr_policy == mem_seg_t::WR_POLICY_WT) {
             return hpdcache_test_transaction_req::HPDCACHE_WR_POLICY_WT;
         }
         return hpdcache_test_transaction_req::HPDCACHE_WR_POLICY_AUTO;
@@ -140,17 +147,17 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
         std::shared_ptr<hpdcache_test_transaction_req> t;
 
         bool seg_amo_supported;
-        hpdcache_test_memory_segment::wr_policy_e seg_wr_policy;
+        typename mem_seg_t::wr_policy_e seg_wr_policy;
         int segn;
 
-        while (!is_available_id())
+        while (!sequence_t::is_available_id())
             wait();
 
         segn = seg_dist.rand();
         seg_wr_policy = seg[segn].get_wr_policy_hint();
         seg_amo_supported = seg[segn].is_amo_supported();
 
-        t = acquire_transaction<hpdcache_test_transaction_req>();
+        t = Sequence::acquire_transaction<hpdcache_test_transaction_req>();
 
         //  Select operation
         if (seg_amo_supported) {
@@ -161,7 +168,7 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
 
         t->req_wdata = create_random_data();
         t->req_sid = 0;
-        t->req_tid = allocate_id();
+        t->req_tid = sequence_t::allocate_id();
         t->req_abort = false;
         t->req_phys_tagged = false;
         t->req_wr_policy_hint = select_random_wr_policy(seg_wr_policy);
@@ -172,7 +179,7 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
         uint32_t bytes = 1 << sz;
         uint64_t address = create_random_addr(seg[segn].get_base(), seg[segn].get_length(), bytes);
         t->req_addr = address;
-        t->req_need_rsp = req_is_amo || need_rsp_dist(rg);
+        t->req_need_rsp = req_is_amo || need_rsp_dist(sequence_t::rg);
         if (t->is_cmo()) {
             t->req_be = 0;
             t->req_size = 0;
@@ -191,7 +198,7 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
     {
         std::shared_ptr<hpdcache_test_transaction_req> t;
 
-        while (!is_available_id())
+        while (!sequence_t::is_available_id())
             wait();
 
         uint32_t sz = create_random_size(true);
@@ -199,11 +206,11 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
         uint64_t address = (addr / bytes) * bytes;
         uint32_t offset = address % REQ_DATA_BYTES;
 
-        t = acquire_transaction<hpdcache_test_transaction_req>();
+        t = Sequence::acquire_transaction<hpdcache_test_transaction_req>();
         t->req_op = hpdcache_test_transaction_req::HPDCACHE_REQ_AMO_SC;
         t->req_wdata = create_random_data();
         t->req_sid = 0;
-        t->req_tid = allocate_id();
+        t->req_tid = sequence_t::allocate_id();
         t->req_addr = address;
         t->req_be = ((1UL << bytes) - 1) << offset;
         t->req_size = sz;
@@ -215,14 +222,14 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
 
     void run()
     {
-        while (rst_ni == 0)
+        while (Sequence::rst_ni == 0)
             wait();
 
         wait();
 
         //  randomize the unique set for each execution
-        set = set_dist(rg);
-        int lrsc_inbetween_instrs = lrsc_inbetween_instrs_dist(rg);
+        set = set_dist(sequence_t::rg);
+        int lrsc_inbetween_instrs = lrsc_inbetween_instrs_dist(sequence_t::rg);
 
         for (size_t n = 0; n < this->max_transactions; n++) {
             std::shared_ptr<hpdcache_test_transaction_req> t;
@@ -230,26 +237,26 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
 
             if (t->is_amo_lr()) {
                 hpdcache_test_transaction_req prev_lr = *t;
-                send_transaction(t, delay_dist.rand());
+                sequence_t::send_transaction(t, delay_dist.rand());
 
-                if (amo_sc_do_dist(rg)) {
+                if (amo_sc_do_dist(sequence_t::rg)) {
                     for (int i = 0; i < lrsc_inbetween_instrs; i++) {
                         t = create_random_transaction();
-                        send_transaction(t, delay_dist.rand());
+                        sequence_t::send_transaction(t, delay_dist.rand());
                     }
 
                     t = create_sc_transaction(prev_lr.req_addr.to_uint64(),
                                               prev_lr.req_uncacheable);
-                    send_transaction(t, delay_dist.rand());
+                    sequence_t::send_transaction(t, delay_dist.rand());
                 }
 
                 continue;
             }
-            send_transaction(t, delay_dist.rand());
+            sequence_t::send_transaction(t, delay_dist.rand());
         }
 
         //  ask the driver to stop
-        transaction_fifo_o->write(nullptr);
+        Sequence::transaction_fifo_o->write(nullptr);
     }
 
     void init_distributions()
@@ -257,25 +264,24 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
         delay_dist.add_value_weight(0, 0, 80);
         delay_dist.add_value_weight(1, 4, 18);
         delay_dist.add_value_weight(5, 20, 2);
+        delay_dist.init(sequence_t::get_random_gen());
 
         seg_dist.add_value_weight(0, 25);
         seg_dist.add_value_weight(1, 25);
         seg_dist.add_value_weight(2, 25);
         seg_dist.add_value_weight(3, 25);
-        seg_dist.init(rg);
+        seg_dist.init(sequence_t::get_random_gen());
 
         wr_policy_dist.add_value_weight(hpdcache_test_transaction_req::HPDCACHE_WR_POLICY_AUTO, 80);
         wr_policy_dist.add_value_weight(hpdcache_test_transaction_req::HPDCACHE_WR_POLICY_WB, 10);
         wr_policy_dist.add_value_weight(hpdcache_test_transaction_req::HPDCACHE_WR_POLICY_WT, 10);
-        wr_policy_dist.init(rg);
+        wr_policy_dist.init(sequence_t::get_random_gen());
 
         init_op_distribution(op_dist, false);
         init_op_distribution(op_amo_dist, true);
     }
 
-    void init_op_distribution(
-        hpdcache_test_enum_distribution<hpdcache_test_transaction_req::hpdcache_req_op_e> &dist,
-        bool include_amo)
+    void init_op_distribution(op_dist_t &dist, bool include_amo)
     {
         using op_e = hpdcache_test_transaction_req::hpdcache_req_op_e;
         dist.add_value_weight(op_e::HPDCACHE_REQ_LOAD, 400);
@@ -299,7 +305,7 @@ class hpdcache_test_unique_set_seq : public hpdcache_test_sequence
             dist.add_value_weight(op_e::HPDCACHE_REQ_AMO_MIN, 4);
             dist.add_value_weight(op_e::HPDCACHE_REQ_AMO_MINU, 4);
         }
-        dist.init(rg);
+        dist.init(sequence_t::get_random_gen());
     }
 };
 

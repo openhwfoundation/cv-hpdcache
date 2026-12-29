@@ -16,17 +16,16 @@
 #include <utility>
 #include <vector>
 
-template <typename enum_type, class rand_gen = std::default_random_engine>
-class hpdcache_test_enum_distribution
+template <typename enum_type, class rand_gen> class hpdcache_test_enum_distribution
 {
   private:
     std::vector<enum_type> values;
     std::vector<int> weights;
     std::discrete_distribution<int> *dist;
-    rand_gen rg;
+    rand_gen *rg;
 
   public:
-    hpdcache_test_enum_distribution() : dist(nullptr) {}
+    hpdcache_test_enum_distribution() : dist(nullptr), rg(nullptr) {}
 
     ~hpdcache_test_enum_distribution()
     {
@@ -41,7 +40,7 @@ class hpdcache_test_enum_distribution
         weights.push_back(weight);
     }
 
-    void init(rand_gen rg)
+    void init(rand_gen *rg)
     {
         dist = new std::discrete_distribution<int>(weights.begin(), weights.end());
         this->rg = rg;
@@ -49,8 +48,8 @@ class hpdcache_test_enum_distribution
 
     enum_type rand()
     {
-        if (dist)
-            return values[(*dist)(rg)];
+        if (dist && rg)
+            return values[(*dist)(*rg)];
         return static_cast<enum_type>(0);
     }
 };

@@ -37,7 +37,9 @@
  * @brief This class allow to run test by reading transaction directly from a binary trace
  *
  */
-class hpdcache_test_from_trace_seq : public hpdcache_test_sequence
+template <class rand_gen = std::default_random_engine,
+          class sequence_t = hpdcache_test_sequence<rand_gen>>
+class hpdcache_test_from_trace_seq : public sequence_t
 {
   private:
     typedef sc_bv<HPDCACHE_REQ_DATA_WIDTH> req_data_t;
@@ -50,27 +52,27 @@ class hpdcache_test_from_trace_seq : public hpdcache_test_sequence
 
   public:
     hpdcache_test_from_trace_seq(sc_core::sc_module_name nm, std::string trace_name)
-        : hpdcache_test_sequence(nm, "from_trace_seq")
+        : sequence_t(nm, "from_trace_seq")
     {
         my_trace = new trace_reader(trace_name);
         SC_THREAD(run);
-        sensitive << clk_i.pos();
+        sc_module::sensitive << sequence_t::clk_i.pos();
     }
 
     void run()
     {
         for (size_t n = 0; !my_trace->is_finish() && (n < this->max_transactions); n++) {
             std::shared_ptr<hpdcache_test_transaction_req> t;
-            while (!is_available_id()) {
+            while (!sequence_t::is_available_id()) {
                 wait();
             }
-            t = acquire_transaction<hpdcache_test_transaction_req>();
-            t->req_tid = allocate_id();
+            t = Sequence::acquire_transaction<hpdcache_test_transaction_req>();
+            t->req_tid = sequence_t::allocate_id();
             int delay = my_trace->read_transaction(t);
-            send_transaction(t, delay);
+            sequence_t::send_transaction(t, delay);
         }
         //  ask the driver to stop
-        transaction_fifo_o->write(nullptr);
+        Sequence::transaction_fifo_o->write(nullptr);
         my_trace->my_close();
     }
 };
