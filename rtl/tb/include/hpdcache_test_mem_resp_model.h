@@ -260,7 +260,7 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
     mem_model *memory_m;
     excl_reservation_buf_t excl_buf_m[1 << HPDCACHE_MEM_ID_WIDTH];
 
-    rand_gen *rg;
+    rand_gen *rg = nullptr;
     delay_distribution_t ra_ready_delay;
     delay_distribution_t rd_valid_delay;
     delay_distribution_t wa_ready_delay;
