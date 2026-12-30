@@ -8,7 +8,7 @@
 #include "hpdcache_test_sequence.h"
 
 //  Requests that wait in the replay table when the cache is disabled must still complete
-class hpdcache_test_cache_disable_seq : public hpdcache_test_sequence
+class hpdcache_test_cache_disable_seq : public hpdcache_test_sequence<>
 {
   public:
     hpdcache_test_cache_disable_seq(sc_core::sc_module_name nm, sc_core::sc_signal<bool> &enable)

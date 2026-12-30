@@ -86,5 +86,7 @@ runs:
       if: ${{ failure () && steps.run-tb.conclusion == 'failure' }}
       uses: actions/upload-artifact@v4
       with:
-        name: run-${{ inputs.seqname }}_${{ inputs.ntrans }}_${{ inputs.ntests }}-log
-        path: rtl/tb/logs
+        name: hpdcache-logs-${{ github.job }}-artifact
+        path: |
+          rtl/tb/build/*.log
+          rtl/tb/logs

@@ -38,8 +38,12 @@
 //
 // #define ENABLE_CACHE_DIR_VERIF 1
 
-class hpdcache_test_scoreboard : public sc_module
+template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
 {
+  private:
+    using sequence_t = hpdcache_test_sequence<rand_gen>;
+    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
+
   public:
     sc_in<bool> clk_i;
 
@@ -181,12 +185,9 @@ class hpdcache_test_scoreboard : public sc_module
         }
     }
 
-    void set_sequence(std::shared_ptr<hpdcache_test_sequence> p) { seq = p; }
+    void set_sequence(std::shared_ptr<sequence_t> p) { seq = p; }
 
-    void set_mem_resp_model(std::shared_ptr<hpdcache_test_mem_resp_model_base> p)
-    {
-        mem_resp_model = p;
-    }
+    void set_mem_resp_model(std::shared_ptr<mem_resp_t> p) { mem_resp_model = p; }
 
     void set_error_limit(size_t error_limit) { sb_error_limit_m = error_limit; }
 
@@ -221,8 +222,8 @@ class hpdcache_test_scoreboard : public sc_module
     uint64_t evt_stall_refill;
     uint64_t evt_stall;
 
-    std::shared_ptr<hpdcache_test_sequence> seq;
-    std::shared_ptr<hpdcache_test_mem_resp_model_base> mem_resp_model;
+    std::shared_ptr<sequence_t> seq;
+    std::shared_ptr<mem_resp_t> mem_resp_model;
 
     static constexpr unsigned int HPDCACHE_WORD_BYTES = HPDCACHE_WORD_WIDTH / 8;
     static constexpr unsigned int CORE_REQ_WORDS = HPDCACHE_REQ_WORDS;
@@ -418,7 +419,7 @@ class hpdcache_test_scoreboard : public sc_module
             uint64_t req_addr = req.req_addr.to_uint64();
             size_t req_bytes = 1 << req.req_size.to_uint();
 
-            inflight_map_t::const_iterator it = inflight_m.find(req_id);
+            typename inflight_map_t::const_iterator it = inflight_m.find(req_id);
             if (it != inflight_m.end()) {
                 std::stringstream ss;
                 ss << "core request ID " << "0x" << std::hex << req_id << std::dec
@@ -656,7 +657,7 @@ class hpdcache_test_scoreboard : public sc_module
             }
 
             //  check if there is a matching request for the received response
-            inflight_map_t::const_iterator it = inflight_m.find(resp.rsp_tid.to_uint());
+            typename inflight_map_t::const_iterator it = inflight_m.find(resp.rsp_tid.to_uint());
             if (it == inflight_m.end()) {
                 std::stringstream ss;
                 ss << "core response ID " << "0x" << std::hex << resp.rsp_tid.to_uint() << std::dec
@@ -816,7 +817,7 @@ class hpdcache_test_scoreboard : public sc_module
 
             uint32_t req_id = req.id;
 
-            inflight_mem_map_t::const_iterator it = inflight_mem_read_m.find(req_id);
+            typename inflight_mem_map_t::const_iterator it = inflight_mem_read_m.find(req_id);
             if (it != inflight_mem_read_m.end()) {
                 std::stringstream ss;
                 ss << "memory read request ID " << "0x" << std::hex << req_id << std::dec
@@ -879,7 +880,7 @@ class hpdcache_test_scoreboard : public sc_module
                 std::cout << sc_time_stamp().to_string() << " / " << resp << std::endl;
             }
 
-            inflight_mem_map_t::iterator it = inflight_mem_read_m.find(resp.id);
+            typename inflight_mem_map_t::iterator it = inflight_mem_read_m.find(resp.id);
             if (it == inflight_mem_read_m.end()) {
                 std::stringstream ss;
                 ss << "memory read response ID " << "0x" << std::hex << resp.id << std::dec
@@ -1019,7 +1020,7 @@ class hpdcache_test_scoreboard : public sc_module
             uint32_t req_id = req.id;
             uint64_t bytes = (1ULL << req.size);
 
-            inflight_mem_map_t::const_iterator it = inflight_mem_write_m.find(req_id);
+            typename inflight_mem_map_t::const_iterator it = inflight_mem_write_m.find(req_id);
             if (it != inflight_mem_write_m.end()) {
                 std::stringstream ss;
                 ss << "memory write request ID " << "0x" << std::hex << req_id << std::dec
@@ -1102,7 +1103,7 @@ class hpdcache_test_scoreboard : public sc_module
                 std::cout << sc_time_stamp().to_string() << " / " << resp << std::endl;
             }
 
-            inflight_mem_map_t::const_iterator it = inflight_mem_write_m.find(resp.id);
+            typename inflight_mem_map_t::const_iterator it = inflight_mem_write_m.find(resp.id);
             if (it == inflight_mem_write_m.end()) {
                 std::stringstream ss;
                 ss << "memory write response ID " << "0x" << std::hex << resp.id << std::dec

@@ -28,6 +28,7 @@
 
 #include <iostream>
 #include <map>
+#include <random>
 #include <systemc>
 
 #include "hpdcache_test_defs.h"
@@ -35,7 +36,7 @@
 #include "logger.h"
 #include "mem_model.h"
 
-class hpdcache_test_mem_resp_model_base
+template <class rand_gen> class hpdcache_test_mem_resp_model_base
 {
   public:
     struct segment_t
@@ -59,7 +60,7 @@ class hpdcache_test_mem_resp_model_base
 
     using hpdcache_mem_atomic_e = hpdcache_test_transaction_mem_req::hpdcache_mem_atomic_e;
     using hpdcache_mem_command_e = hpdcache_test_transaction_mem_req::hpdcache_mem_command_e;
-    using delay_distribution_t = hpdcache_test_range_distribution<int>;
+    using delay_distribution_t = hpdcache_test_range_distribution<int, rand_gen>;
 
   protected:
     class mem_write_req_flit_t
@@ -121,6 +122,7 @@ class hpdcache_test_mem_resp_model_base
     mem_model *memory_m;
     excl_reservation_buf_t excl_buf_m[1 << HPDCACHE_MEM_ID_WIDTH];
 
+    rand_gen *rg;
     delay_distribution_t ra_ready_delay;
     delay_distribution_t rd_valid_delay;
     delay_distribution_t wa_ready_delay;
@@ -128,11 +130,6 @@ class hpdcache_test_mem_resp_model_base
     delay_distribution_t wb_valid_delay;
 
     static constexpr unsigned int MEM_NOC_DATA_WORDS = HPDCACHE_MEM_DATA_WIDTH / 64;
-
-    bool check_verbosity(sc_core::sc_verbosity verbosity)
-    {
-        return (sc_core::sc_report_handler::get_verbosity_level() >= verbosity);
-    }
 
   public:
     hpdcache_test_mem_resp_model_base(const std::string &nm) : read_resp_fifo(2), write_resp_fifo(2)
@@ -167,41 +164,79 @@ class hpdcache_test_mem_resp_model_base
 
     void add_error_segment(const segment_t &s) { errorsegs.push_back(s); }
 
+    void set_random_gen(rand_gen *rg)
+    {
+        this->rg = rg;
+        ra_ready_delay.init(rg);
+        rd_valid_delay.init(rg);
+        wa_ready_delay.init(rg);
+        wd_ready_delay.init(rg);
+        wb_valid_delay.init(rg);
+    }
+
     void set_ra_ready_delay_distribution(const delay_distribution_t &dist)
     {
         ra_ready_delay = dist;
+        ra_ready_delay.init(this->rg);
     }
 
     void set_ra_ready_delay(int delay)
     {
         ra_ready_delay = delay_distribution_t();
         ra_ready_delay.add_value_weight(delay, delay, 1);
+        ra_ready_delay.init(this->rg);
     }
 
     void set_rd_valid_delay_distribution(const delay_distribution_t &dist)
     {
         rd_valid_delay = dist;
+        rd_valid_delay.init(this->rg);
     }
 
     void set_rd_valid_delay(int delay)
     {
         rd_valid_delay = delay_distribution_t();
         rd_valid_delay.add_value_weight(delay, delay, 1);
+        rd_valid_delay.init(this->rg);
     }
 
     void set_wa_ready_delay_distribution(const delay_distribution_t &dist)
     {
         wa_ready_delay = dist;
+        wa_ready_delay.init(this->rg);
+    }
+
+    void set_wa_ready_delay(int delay)
+    {
+        wa_ready_delay = delay_distribution_t();
+        wa_ready_delay.add_value_weight(delay, delay, 1);
+        wa_ready_delay.init(this->rg);
     }
 
     void set_wd_ready_delay_distribution(const delay_distribution_t &dist)
     {
         wd_ready_delay = dist;
+        wd_ready_delay.init(this->rg);
+    }
+
+    void set_wd_ready_delay(int delay)
+    {
+        wd_ready_delay = delay_distribution_t();
+        wd_ready_delay.add_value_weight(delay, delay, 1);
+        wd_ready_delay.init(this->rg);
     }
 
     void set_wb_valid_delay_distribution(const delay_distribution_t &dist)
     {
         wb_valid_delay = dist;
+        wb_valid_delay.init(this->rg);
+    }
+
+    void set_wb_valid_delay(int delay)
+    {
+        wb_valid_delay = delay_distribution_t();
+        wb_valid_delay.add_value_weight(delay, delay, 1);
+        wb_valid_delay.init(this->rg);
     }
 
     bool within_region(uint64_t base0, uint64_t end0, uint64_t base1, uint64_t end1)
