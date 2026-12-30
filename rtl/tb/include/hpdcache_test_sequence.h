@@ -28,10 +28,11 @@
 
 #include <random>
 #include <systemc>
+#include <utility>
 
 #include "hpdcache_test_config.h"
 #include "hpdcache_test_defs.h"
-#include "hpdcache_test_mem_resp_model.h"
+#include "hpdcache_test_mem_map.h"
 #include "hpdcache_test_transaction.h"
 #include "sequence.h"
 
@@ -39,66 +40,15 @@ template <class rand_gen = std::default_random_engine>
 class hpdcache_test_sequence : public Sequence
 {
   private:
-    using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen>;
     const int HPDCACHE_REQ_MAX_TRANS_ID = 1 << HPDCACHE_REQ_TRANS_ID_WIDTH;
 
   public:
-    hpdcache_test_sequence(sc_core::sc_module_name nm, std::string seq_name)
-        : Sequence(nm), name(seq_name), max_transactions(100)
+    hpdcache_test_sequence(sc_core::sc_module_name nm, std::string seq_name,
+                           std::shared_ptr<hpdcache_test_mem_map> memory_map)
+        : Sequence(nm), name(seq_name), max_transactions(100), memory_map(std::move(memory_map))
     {
         std::cout << "Building " << nm << std::endl;
     }
-
-    class hpdcache_test_memory_segment
-    {
-      public:
-        enum wr_policy_e
-        {
-            WR_POLICY_AUTO = 0,
-            WR_POLICY_WB = 1,
-            WR_POLICY_WT = 2,
-            WR_POLICY_RANDOM = 3
-        };
-
-      private:
-        sc_bv<HPDCACHE_PA_WIDTH> base;
-        sc_bv<HPDCACHE_PA_WIDTH> length;
-        bool uncached;
-        bool amo_supported;
-        wr_policy_e wr_policy_hint;
-
-      public:
-        hpdcache_test_memory_segment()
-            : base(0), length(0), uncached(false), amo_supported(false),
-              wr_policy_hint(WR_POLICY_AUTO)
-        { /* empty */
-        }
-
-        const uint64_t get_base() const { return base.to_uint64(); }
-
-        const uint64_t get_length() const { return length.to_uint64(); }
-
-        const uint64_t get_end() const { return base.to_uint64() + (length.to_uint64() - 1ULL); }
-
-        const bool is_uncached() const { return uncached; }
-
-        const bool is_amo_supported() const { return amo_supported; }
-
-        const wr_policy_e get_wr_policy_hint() const { return wr_policy_hint; }
-
-        void set_base(uint64_t base) { this->base = sc_bv<HPDCACHE_PA_WIDTH>(base); }
-
-        void set_length(uint64_t length) { this->length = sc_bv<HPDCACHE_PA_WIDTH>(length); }
-
-        void set_uncached(bool uncached) { this->uncached = uncached; }
-
-        void set_amo_supported(bool amo_supported) { this->amo_supported = amo_supported; }
-
-        const void set_wr_policy_hint(wr_policy_e wr_policy_hint)
-        {
-            this->wr_policy_hint = wr_policy_hint;
-        }
-    };
 
     bool is_available_id() { return (ids.size() < HPDCACHE_REQ_MAX_TRANS_ID); }
 
@@ -162,10 +112,6 @@ class hpdcache_test_sequence : public Sequence
 
     size_t ids_size() { return ids.size(); }
 
-    void set_mem_resp_model(std::shared_ptr<mem_resp_t> p) { mem_resp_model = p; }
-
-    std::shared_ptr<mem_resp_t> get_mem_resp_model() { return mem_resp_model; }
-
     void send_config(const hpdcache_test_runtime_config &config)
     {
         config_update_o.write(config);
@@ -210,7 +156,7 @@ class hpdcache_test_sequence : public Sequence
     size_t max_transactions;
     rand_gen rg;
 
-    std::shared_ptr<mem_resp_t> mem_resp_model;
+    std::shared_ptr<hpdcache_test_mem_map> memory_map;
 
   public:
     sc_core::sc_fifo_out<hpdcache_test_runtime_config> config_update_o;

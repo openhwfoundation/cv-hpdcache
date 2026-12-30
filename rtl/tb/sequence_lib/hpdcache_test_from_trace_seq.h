@@ -51,8 +51,9 @@ class hpdcache_test_from_trace_seq : public sequence_t
 #endif
 
   public:
-    hpdcache_test_from_trace_seq(sc_core::sc_module_name nm, std::string trace_name)
-        : sequence_t(nm, "from_trace_seq")
+    hpdcache_test_from_trace_seq(sc_core::sc_module_name nm, std::string trace_name,
+                                 std::shared_ptr<hpdcache_test_mem_map> memory_map)
+        : sequence_t(nm, "from_trace_seq", std::move(memory_map))
     {
         my_trace = new trace_reader(trace_name);
         SC_THREAD(run);

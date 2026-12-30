@@ -35,7 +35,9 @@ template <class rand_gen = std::default_random_engine,
 class hpdcache_test_ecc_rtab_seq : public sequence_t
 {
   public:
-    hpdcache_test_ecc_rtab_seq(sc_core::sc_module_name nm) : sequence_t(nm, "ecc_rtab_seq")
+    hpdcache_test_ecc_rtab_seq(sc_core::sc_module_name nm,
+                               std::shared_ptr<hpdcache_test_mem_map> memory_map)
+        : sequence_t(nm, "ecc_rtab_seq", std::move(memory_map))
     {
         SC_THREAD(run);
         sc_module::sensitive << Sequence::clk_i.pos();

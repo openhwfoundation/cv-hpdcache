@@ -65,6 +65,7 @@ class hpdcache_test
   private:
     using rand_gen_t = std::default_random_engine;
     using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen_t>;
+    using mem_map_t = hpdcache_test_mem_map;
     using sequence_t = hpdcache_test_sequence<rand_gen_t>;
     using scoreboard_t = hpdcache_test_scoreboard<rand_gen_t>;
     std::string covname;
@@ -80,7 +81,8 @@ class hpdcache_test
         hpdcache_test_agent_i = std::make_shared<hpdcache_test_agent>("i_agent");
         hpdcache_test_config_driver_i =
             std::make_shared<hpdcache_test_config_driver>("i_config_driver");
-        hpdcache_test_mem_resp_model_i = std::make_shared<mem_resp_t>("i_mem");
+        memory_map_i = std::make_shared<mem_map_t>();
+        hpdcache_test_mem_resp_model_i = std::make_shared<mem_resp_t>("i_mem", memory_map_i);
         hpdcache_test_scoreboard_i = std::make_shared<scoreboard_t>("i_scoreboard");
     }
 
@@ -268,7 +270,6 @@ class hpdcache_test
 
         seq->set_random_seed(random_seed);
         seq->set_max_transactions(this->max_trans);
-        seq->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
         seq->config_update_o(config_update_fifo);
         seq->config_applied_i(config_applied_fifo);
         memory_random_gen.seed(random_seed ^ 0x6d656d6f7279ULL);
@@ -301,7 +302,7 @@ class hpdcache_test
         hpdcache_test_mem_resp_model_i->set_delay_profile(*delay_profile);
         hpdcache_test_agent_i->add_sequence(seq);
         hpdcache_test_scoreboard_i->set_sequence(seq);
-        hpdcache_test_scoreboard_i->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
+        hpdcache_test_scoreboard_i->set_mem_map(memory_map_i);
         hpdcache_test_scoreboard_i->set_error_limit(error_limit);
     }
 
@@ -371,16 +372,17 @@ class hpdcache_test
 
         sequence_name = seq_name;
         if (seq_name == "random") {
-            seq = std::make_shared<hpdcache_test_random_seq<rand_gen_t>>("random");
+            seq = std::make_shared<hpdcache_test_random_seq<rand_gen_t>>("random", memory_map_i);
         } else if (seq_name == "read") {
-            seq = std::make_shared<hpdcache_test_read_seq<rand_gen_t>>("read");
+            seq = std::make_shared<hpdcache_test_read_seq<rand_gen_t>>("read", memory_map_i);
         } else if (seq_name == "write") {
-            seq = std::make_shared<hpdcache_test_write_seq<rand_gen_t>>("write");
+            seq = std::make_shared<hpdcache_test_write_seq<rand_gen_t>>("write", memory_map_i);
         } else if (seq_name == "unique_set") {
-            seq = std::make_shared<hpdcache_test_unique_set_seq<rand_gen_t>>("unique_set");
+            seq = std::make_shared<hpdcache_test_unique_set_seq<rand_gen_t>>("unique_set",
+                                                                             memory_map_i);
         } else if (seq_name == "wbuf_threshold") {
-            auto s =
-                std::make_shared<hpdcache_test_wbuf_threshold_seq<rand_gen_t>>("wbuf_threshold");
+            auto s = std::make_shared<hpdcache_test_wbuf_threshold_seq<rand_gen_t>>(
+                "wbuf_threshold", memory_map_i);
             s->wbuf_empty_i(wbuf_empty);
             s->mem_req_write_valid_i(mem_req_write_valid);
             s->mem_req_write_ready_i(mem_req_write_ready);
@@ -388,10 +390,11 @@ class hpdcache_test
             s->mem_resp_write_ready_i(mem_resp_write_ready);
             seq = s;
         } else if (seq_name == "ecc_rtab") {
-            seq = std::make_shared<hpdcache_test_ecc_rtab_seq<rand_gen_t>>("ecc_rtab");
-        } else if (seq_name == "from_trace") {
             seq =
-                std::make_shared<hpdcache_test_from_trace_seq<rand_gen_t>>("from_trace", file_name);
+                std::make_shared<hpdcache_test_ecc_rtab_seq<rand_gen_t>>("ecc_rtab", memory_map_i);
+        } else if (seq_name == "from_trace") {
+            seq = std::make_shared<hpdcache_test_from_trace_seq<rand_gen_t>>(
+                "from_trace", file_name, memory_map_i);
         } else {
             std::cout << "error: sequence " << seq_name << " not found" << std::endl;
             exit(EXIT_FAILURE);
@@ -440,6 +443,7 @@ class hpdcache_test
     std::shared_ptr<Vhpdcache_wrapper> top;
     std::shared_ptr<hpdcache_test_agent> hpdcache_test_agent_i;
     std::shared_ptr<hpdcache_test_config_driver> hpdcache_test_config_driver_i;
+    std::shared_ptr<mem_map_t> memory_map_i;
     std::shared_ptr<mem_resp_t> hpdcache_test_mem_resp_model_i;
     std::shared_ptr<scoreboard_t> hpdcache_test_scoreboard_i;
     unsigned long random_seed{0};

@@ -19,12 +19,13 @@
 #include <memory>
 #include <sstream>
 #include <systemc>
+#include <utility>
 
 #include "generic_cache_directory_plru.h"
 #include "hpdcache_test_amo.h"
 #include "hpdcache_test_defs.h"
 #include "hpdcache_test_driver.h"
-#include "hpdcache_test_mem_resp_model.h"
+#include "hpdcache_test_mem_map.h"
 #include "hpdcache_test_sequence.h"
 #include "logger.h"
 #include "mem_model.h"
@@ -42,7 +43,6 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
 {
   private:
     using sequence_t = hpdcache_test_sequence<rand_gen>;
-    using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen>;
 
   public:
     sc_in<bool> clk_i;
@@ -85,7 +85,7 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
           evt_cache_dat_cor_err(0), evt_scrub_complete(0), evt_uncached_req(0), evt_cmo_req(0),
           evt_write_req(0), evt_read_req(0), evt_prefetch_req(0), evt_req_on_hold(0),
           evt_rtab_rollback(0), evt_stall_refill(0), evt_stall(0), seq(nullptr),
-          mem_resp_model(nullptr), sc_is_atomic(false),
+          memory_map(nullptr), sc_is_atomic(false),
 #if ENABLE_CACHE_DIR_VERIF
           cache_dir_m(std::make_shared<GenericCacheDirectoryPlru>(
               "hpdcache_dir", HPDCACHE_NWAYS, HPDCACHE_NSETS, HPDCACHE_NWORDS * 8)),
@@ -187,7 +187,7 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
 
     void set_sequence(std::shared_ptr<sequence_t> p) { seq = p; }
 
-    void set_mem_resp_model(std::shared_ptr<mem_resp_t> p) { mem_resp_model = p; }
+    void set_mem_map(std::shared_ptr<hpdcache_test_mem_map> p) { memory_map = std::move(p); }
 
     void set_error_limit(size_t error_limit) { sb_error_limit_m = error_limit; }
 
@@ -223,7 +223,7 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
     uint64_t evt_stall;
 
     std::shared_ptr<sequence_t> seq;
-    std::shared_ptr<mem_resp_t> mem_resp_model;
+    std::shared_ptr<hpdcache_test_mem_map> memory_map;
 
     static constexpr unsigned int HPDCACHE_WORD_BYTES = HPDCACHE_WORD_WIDTH / 8;
     static constexpr unsigned int CORE_REQ_WORDS = HPDCACHE_REQ_WORDS;
@@ -511,8 +511,8 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
             }
 
             //  Look for the request address into the error memory segments
-            if (mem_resp_model && (!req.is_cmo() || req.is_cmo_prefetch())) {
-                e.is_error = mem_resp_model->within_error_region(e.addr, e.addr + e.bytes);
+            if (memory_map && (!req.is_cmo() || req.is_cmo_prefetch())) {
+                e.is_error = memory_map->within_error_region(e.addr, e.addr + e.bytes);
             }
 
             uint64_t aligned_addr = align_to(req_addr, CORE_REQ_DWORDS * 8);
@@ -851,7 +851,7 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
             e.addr = req.addr;
             e.bytes = bytes;
             e.is_uncacheable = !req.cacheable;
-            e.is_error = mem_resp_model->within_error_region(e.addr, e.addr + bytes);
+            e.is_error = memory_map->within_error_region(e.addr, e.addr + bytes);
             e.core_req_ptr = core_req;
 
             inflight_mem_read_m.insert(inflight_mem_map_pair_t(req_id, e));
@@ -1052,7 +1052,7 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
             e.addr = req.addr;
             e.bytes = bytes;
             e.is_uncacheable = !req.cacheable;
-            e.is_error = mem_resp_model->within_error_region(e.addr, e.addr + bytes);
+            e.is_error = memory_map->within_error_region(e.addr, e.addr + bytes);
             e.core_req_ptr = core_req;
 
             inflight_mem_write_m.insert(inflight_mem_map_pair_t(req_id, e));
