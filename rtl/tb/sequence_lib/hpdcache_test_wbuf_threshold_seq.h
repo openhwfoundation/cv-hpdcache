@@ -18,9 +18,8 @@ class hpdcache_test_wbuf_threshold_seq : public sequence_t
     sc_core::sc_in<bool> mem_resp_write_valid_i;
     sc_core::sc_in<bool> mem_resp_write_ready_i;
 
-    hpdcache_test_wbuf_threshold_seq(sc_core::sc_module_name nm,
-                                     sc_core::sc_signal<sc_bv<3>> &threshold)
-        : sequence_t(nm, "wbuf_threshold_seq"), threshold(threshold)
+    hpdcache_test_wbuf_threshold_seq(sc_core::sc_module_name nm)
+        : sequence_t(nm, "wbuf_threshold_seq")
     {
         SC_THREAD(run);
         sc_module::sensitive << Sequence::clk_i.pos();
@@ -30,9 +29,9 @@ class hpdcache_test_wbuf_threshold_seq : public sequence_t
 
   private:
     using T = hpdcache_test_transaction_req;
-    sc_core::sc_signal<sc_bv<3>> &threshold;
     unsigned int write_requests = 0;
     unsigned int write_acks = 0;
+    hpdcache_test_runtime_config config;
 
 #if SC_VERSION_MAJOR < 3
     SC_HAS_PROCESS(hpdcache_test_wbuf_threshold_seq);
@@ -70,14 +69,15 @@ class hpdcache_test_wbuf_threshold_seq : public sequence_t
     {
         unsigned int requests_before = write_requests;
         unsigned int acks_before = write_acks;
-        threshold.write(initial_threshold);
-        wait();
+        config.wbuf_threshold = initial_threshold;
+        sequence_t::send_config(config);
         send(T::HPDCACHE_REQ_STORE);
         if (initial_threshold && (wbuf_empty_i.read() || write_requests != requests_before)) {
             SC_REPORT_FATAL("wbuf_threshold", "initial write must still be OPEN");
         }
 
-        threshold.write(new_threshold);
+        config.wbuf_threshold = new_threshold;
+        sequence_t::send_config(config);
         for (unsigned int i = 0; i < 1000; i++)
             wait();
         bool drained = wbuf_empty_i.read() && write_requests == requests_before + 1 &&
