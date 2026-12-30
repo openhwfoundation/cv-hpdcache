@@ -64,8 +64,8 @@ class hpdcache_test_read_seq : public sequence_t
 
     inline uint32_t create_random_size(bool is_amo)
     {
-        return is_amo ? std::uniform_int_distribution<uint32_t>(2, 3)(sequence_t::rg)
-                      : size_dist(sequence_t::rg);
+        return is_amo ? sequence_t::template random_range<uint32_t>(2, 3)
+                      : sequence_t::random(size_dist);
     }
 
     void send_transaction(std::shared_ptr<hpdcache_test_transaction_req> t)
@@ -100,7 +100,7 @@ class hpdcache_test_read_seq : public sequence_t
         uint64_t base = seg.get_base();
         uint64_t length = seg.get_length();
         uint32_t bytes = 1 << sz;
-        uint64_t address = ((base + (addr_dist(sequence_t::rg) % length)) / bytes) * bytes;
+        uint64_t address = ((base + (sequence_t::random(addr_dist) % length)) / bytes) * bytes;
         uint32_t offset = address % HPDCACHE_REQ_DATA_BYTES;
 
         t->req_addr = address;

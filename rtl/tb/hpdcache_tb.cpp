@@ -25,6 +25,7 @@
 
 #include "Vhpdcache_wrapper.h"
 #include "hpdcache_test_agent.h"
+#include "hpdcache_test_config_driver.h"
 #include "hpdcache_test_defs.h"
 #include "hpdcache_test_mem_resp_model.h"
 #include "hpdcache_test_scoreboard.h"
@@ -64,6 +65,8 @@ class hpdcache_test
     {
         top = std::make_shared<Vhpdcache_wrapper>("i_top");
         hpdcache_test_agent_i = std::make_shared<hpdcache_test_agent>("i_agent");
+        hpdcache_test_config_driver_i =
+            std::make_shared<hpdcache_test_config_driver>("i_config_driver");
         hpdcache_test_mem_resp_model_i = std::make_shared<mem_resp_t>("i_mem");
         hpdcache_test_scoreboard_i = std::make_shared<scoreboard_t>("i_scoreboard");
     }
@@ -152,6 +155,24 @@ class hpdcache_test
         top->cfg_scrub_period_i(cfg_scrub_period);
         top->cfg_scrub_restart_i(cfg_scrub_restart);
 
+        hpdcache_test_config_driver_i->clk_i(clk_i);
+        hpdcache_test_config_driver_i->config_i(config_update_fifo);
+        hpdcache_test_config_driver_i->config_applied_o(config_applied_fifo);
+        hpdcache_test_config_driver_i->cfg_enable_o(cfg_enable);
+        hpdcache_test_config_driver_i->cfg_wbuf_threshold_o(cfg_wbuf_threshold);
+        hpdcache_test_config_driver_i->cfg_wbuf_reset_timecnt_on_write_o(
+            cfg_wbuf_reset_timecnt_on_write);
+        hpdcache_test_config_driver_i->cfg_wbuf_sequential_waw_o(cfg_wbuf_sequential_waw);
+        hpdcache_test_config_driver_i->cfg_wbuf_inhibit_write_coalescing_o(
+            cfg_wbuf_inhibit_write_coalescing);
+        hpdcache_test_config_driver_i->cfg_prefetch_updt_plru_o(cfg_prefetch_updt_plru);
+        hpdcache_test_config_driver_i->cfg_error_on_cacheable_amo_o(cfg_error_on_cacheable_amo);
+        hpdcache_test_config_driver_i->cfg_rtab_single_entry_o(cfg_rtab_single_entry);
+        hpdcache_test_config_driver_i->cfg_default_wb_o(cfg_default_wb);
+        hpdcache_test_config_driver_i->cfg_scrub_enable_o(cfg_scrub_enable);
+        hpdcache_test_config_driver_i->cfg_scrub_period_o(cfg_scrub_period);
+        hpdcache_test_config_driver_i->cfg_scrub_restart_o(cfg_scrub_restart);
+
         hpdcache_test_agent_i->clk_i(clk_i);
         hpdcache_test_agent_i->rst_ni(rst_ni);
         hpdcache_test_agent_i->core_req_valid_o(core_req_valid);
@@ -235,7 +256,10 @@ class hpdcache_test
         seq->set_random_seed(random_seed);
         seq->set_max_transactions(this->max_trans);
         seq->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
-        hpdcache_test_mem_resp_model_i->set_random_gen(seq->get_random_gen());
+        seq->config_update_o(config_update_fifo);
+        seq->config_applied_i(config_applied_fifo);
+        memory_random_gen.seed(random_seed ^ 0x6d656d6f7279ULL);
+        hpdcache_test_mem_resp_model_i->set_random_gen(&memory_random_gen);
         hpdcache_test_agent_i->add_sequence(seq);
         hpdcache_test_scoreboard_i->set_sequence(seq);
         hpdcache_test_scoreboard_i->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
@@ -258,19 +282,6 @@ class hpdcache_test
             this->trace(trace_name);
 
         wbuf_flush.write(false);
-        cfg_enable.write(true);
-        cfg_wbuf_threshold.write(1);
-        cfg_wbuf_reset_timecnt_on_write.write(true);
-        cfg_wbuf_sequential_waw.write(false);
-        cfg_wbuf_inhibit_write_coalescing.write(false);
-        cfg_prefetch_updt_plru.write(false);
-        cfg_error_on_cacheable_amo.write(false);
-        cfg_rtab_single_entry.write(false);
-        cfg_default_wb.write(false);
-        cfg_scrub_enable.write(true);
-        cfg_scrub_period.write(14); // 2^14 = 16384
-        cfg_scrub_restart.write(true);
-
         Verilated::assertOn(false);
         rst_ni = 1;
         for (cycles = 0; cycles < 5; ++cycles) {
@@ -328,8 +339,8 @@ class hpdcache_test
         } else if (seq_name == "unique_set") {
             seq = std::make_shared<hpdcache_test_unique_set_seq<rand_gen_t>>("unique_set");
         } else if (seq_name == "wbuf_threshold") {
-            auto s = std::make_shared<hpdcache_test_wbuf_threshold_seq<rand_gen_t>>(
-                "wbuf_threshold", cfg_wbuf_threshold);
+            auto s =
+                std::make_shared<hpdcache_test_wbuf_threshold_seq<rand_gen_t>>("wbuf_threshold");
             s->wbuf_empty_i(wbuf_empty);
             s->mem_req_write_valid_i(mem_req_write_valid);
             s->mem_req_write_ready_i(mem_req_write_ready);
@@ -355,6 +366,7 @@ class hpdcache_test
         }
         random_seed = seed;
         srand(seed);
+        memory_random_gen.seed(seed ^ 0x6d656d6f7279ULL);
     }
 
     void trace(const std::string tracename)
@@ -387,9 +399,11 @@ class hpdcache_test
   private:
     std::shared_ptr<Vhpdcache_wrapper> top;
     std::shared_ptr<hpdcache_test_agent> hpdcache_test_agent_i;
+    std::shared_ptr<hpdcache_test_config_driver> hpdcache_test_config_driver_i;
     std::shared_ptr<mem_resp_t> hpdcache_test_mem_resp_model_i;
     std::shared_ptr<scoreboard_t> hpdcache_test_scoreboard_i;
     unsigned long random_seed{0};
+    rand_gen_t memory_random_gen;
 
     sc_core::sc_signal<bool> clk_i;
     sc_core::sc_signal<bool> rst_ni;
@@ -478,6 +492,9 @@ class hpdcache_test
     sc_core::sc_signal<bool> cfg_scrub_enable;
     sc_core::sc_signal<sc_bv<6>> cfg_scrub_period;
     sc_core::sc_signal<bool> cfg_scrub_restart;
+
+    sc_core::sc_fifo<hpdcache_test_runtime_config> config_update_fifo{2};
+    sc_core::sc_fifo<uint64_t> config_applied_fifo{2};
 };
 
 void usage(const char *argv) {}

@@ -165,7 +165,7 @@ class hpdcache_test_random_seq : public sequence_t
     {
         sc_bv<HPDCACHE_REQ_DATA_WIDTH> ret;
         for (int i = 0; i < HPDCACHE_REQ_DATA_WIDTH / 32; i++) {
-            ret.range((i + 1) * 32 - 1, i * 32) = data_dist(sequence_t::rg);
+            ret.range((i + 1) * 32 - 1, i * 32) = sequence_t::random(data_dist);
         }
         return ret;
     }
@@ -173,7 +173,7 @@ class hpdcache_test_random_seq : public sequence_t
     inline uint32_t create_random_size(bool is_amo)
     {
         uint32_t ret;
-        ret = size_dist(sequence_t::rg);
+        ret = sequence_t::random(size_dist);
         if (is_amo) {
             return (ret >= 3) ? 3 : 2;
         }
@@ -231,7 +231,7 @@ class hpdcache_test_random_seq : public sequence_t
             t->req_be = 0;
             t->req_size = 0;
             t->req_uncacheable = false;
-            t->req_need_rsp = need_rsp_dist(sequence_t::rg);
+            t->req_need_rsp = sequence_t::random(need_rsp_dist);
         } else {
             uint32_t offset = address % REQ_DATA_BYTES;
             t->req_be = ((1UL << bytes) - 1) << offset;
@@ -240,20 +240,20 @@ class hpdcache_test_random_seq : public sequence_t
             if (req_is_amo) {
                 t->req_need_rsp = true;
             } else {
-                t->req_need_rsp = need_rsp_dist(sequence_t::rg);
+                t->req_need_rsp = sequence_t::random(need_rsp_dist);
             }
         }
 
 #if CONF_HPDCACHE_TEST_FAULT_INJ
-        if (fault_inj_dist(sequence_t::rg)) {
+        if (sequence_t::random(fault_inj_dist)) {
             t->req_fault.valid = true;
             t->req_fault.set = t->get_cache_set();
-            t->req_fault.way = fault_inj_way_dist(sequence_t::rg);
+            t->req_fault.way = sequence_t::random(fault_inj_way_dist);
             t->req_fault.word = t->get_cache_word();
             t->req_fault.domain = fault_inj_domain_dist.rand();
 
 #if CONF_HPDCACHE_TEST_DOUBLE_FAULT_INJ
-            t->req_fault.fault_mask = fault_inj_double_dist(sequence_t::rg) ? 0xA0 : 0x20;
+            t->req_fault.fault_mask = sequence_t::random(fault_inj_double_dist) ? 0xA0 : 0x20;
 #else
             t->req_fault.fault_mask = 0x20;
 #endif
@@ -313,26 +313,26 @@ class hpdcache_test_random_seq : public sequence_t
 
         for (size_t n = 0; n < this->max_transactions; n++) {
             std::shared_ptr<hpdcache_test_transaction_req> t;
-            t = create_random_transaction(addr(sequence_t::rg));
+            t = create_random_transaction(sequence_t::random(addr));
 
             if (t->is_amo_lr()) {
                 hpdcache_test_transaction_req prev_lr = *t;
-                sequence_t::send_transaction(t, delay_dist(sequence_t::rg));
+                sequence_t::send_transaction(t, sequence_t::random(delay_dist));
 
-                if (amo_sc_do_dist(sequence_t::rg)) {
-                    for (int i = 0; i < lrsc_inbetween_instrs_dist(sequence_t::rg); i++) {
-                        t = create_random_transaction(addr(sequence_t::rg));
-                        sequence_t::send_transaction(t, delay_dist(sequence_t::rg));
+                if (sequence_t::random(amo_sc_do_dist)) {
+                    for (int i = 0; i < sequence_t::random(lrsc_inbetween_instrs_dist); i++) {
+                        t = create_random_transaction(sequence_t::random(addr));
+                        sequence_t::send_transaction(t, sequence_t::random(delay_dist));
                     }
 
                     t = create_sc_transaction(prev_lr.req_addr.to_uint64(),
                                               prev_lr.req_uncacheable);
-                    sequence_t::send_transaction(t, delay_dist(sequence_t::rg));
+                    sequence_t::send_transaction(t, sequence_t::random(delay_dist));
                 }
 
                 continue;
             }
-            sequence_t::send_transaction(t, delay_dist(sequence_t::rg));
+            sequence_t::send_transaction(t, sequence_t::random(delay_dist));
         }
 
         //  ask the driver to stop

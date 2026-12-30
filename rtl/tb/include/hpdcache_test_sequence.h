@@ -26,8 +26,10 @@
 #ifndef __HPDCACHE_TEST_SEQUENCE_H__
 #define __HPDCACHE_TEST_SEQUENCE_H__
 
+#include <random>
 #include <systemc>
 
+#include "hpdcache_test_config.h"
 #include "hpdcache_test_defs.h"
 #include "hpdcache_test_mem_resp_model_base.h"
 #include "hpdcache_test_transaction.h"
@@ -138,6 +140,20 @@ class hpdcache_test_sequence : public Sequence
 
     rand_gen *get_random_gen() { return &rg; }
 
+    template <typename distribution_t> auto random(distribution_t &distribution)
+    {
+        return distribution(rg);
+    }
+
+    uint64_t random_u64() { return std::uniform_int_distribution<uint64_t>()(rg); }
+
+    template <typename value_t> value_t random_range(value_t min, value_t max)
+    {
+        return std::uniform_int_distribution<value_t>(min, max)(rg);
+    }
+
+    bool random_bool(double probability) { return std::bernoulli_distribution(probability)(rg); }
+
     std::list<unsigned int>::const_iterator ids_cbegin() { return ids.cbegin(); }
 
     std::list<unsigned int>::const_iterator ids_cend() { return ids.cend(); }
@@ -149,6 +165,12 @@ class hpdcache_test_sequence : public Sequence
     void set_mem_resp_model(std::shared_ptr<mem_resp_t> p) { mem_resp_model = p; }
 
     std::shared_ptr<mem_resp_t> get_mem_resp_model() { return mem_resp_model; }
+
+    void send_config(const hpdcache_test_runtime_config &config)
+    {
+        config_update_o.write(config);
+        config_applied_i.read();
+    }
 
     void send_transaction(std::shared_ptr<hpdcache_test_transaction_req> t, int delay = 1)
     {
@@ -189,6 +211,10 @@ class hpdcache_test_sequence : public Sequence
     rand_gen rg;
 
     std::shared_ptr<mem_resp_t> mem_resp_model;
+
+  public:
+    sc_core::sc_fifo_out<hpdcache_test_runtime_config> config_update_o;
+    sc_core::sc_fifo_in<uint64_t> config_applied_i;
 };
 
 #endif // __HPDCACHE_TEST_SEQUENCE_H__

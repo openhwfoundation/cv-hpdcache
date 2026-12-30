@@ -106,14 +106,14 @@ class hpdcache_test_unique_set_seq : public sequence_t
     {
         sc_bv<HPDCACHE_REQ_DATA_WIDTH> ret;
         for (int i = 0; i < HPDCACHE_REQ_DATA_WIDTH / 32; i++) {
-            ret.range((i + 1) * 32 - 1, i * 32) = data_dist(sequence_t::rg);
+            ret.range((i + 1) * 32 - 1, i * 32) = sequence_t::random(data_dist);
         }
         return ret;
     }
 
     inline uint32_t create_random_size(bool is_amo)
     {
-        uint32_t ret = size_dist(sequence_t::rg);
+        uint32_t ret = sequence_t::random(size_dist);
         if (is_amo) {
             return (ret >= 3) ? 3 : 2;
         }
@@ -125,7 +125,7 @@ class hpdcache_test_unique_set_seq : public sequence_t
         static const uint64_t _set_mask = ((1 << HPDCACHE_SET_WIDTH) - 1);
         static const uint64_t set_mask = _set_mask << HPDCACHE_CL_OFFSET_WIDTH;
         uint64_t address;
-        address = ((seg_base + (addr_dist(sequence_t::rg) % seg_length)) / bytes) * bytes;
+        address = ((seg_base + (sequence_t::random(addr_dist) % seg_length)) / bytes) * bytes;
         return (address & ~set_mask) | (set << HPDCACHE_CL_OFFSET_WIDTH);
     }
 
@@ -179,7 +179,7 @@ class hpdcache_test_unique_set_seq : public sequence_t
         uint32_t bytes = 1 << sz;
         uint64_t address = create_random_addr(seg[segn].get_base(), seg[segn].get_length(), bytes);
         t->req_addr = address;
-        t->req_need_rsp = req_is_amo || need_rsp_dist(sequence_t::rg);
+        t->req_need_rsp = req_is_amo || sequence_t::random(need_rsp_dist);
         if (t->is_cmo()) {
             t->req_be = 0;
             t->req_size = 0;
@@ -228,8 +228,8 @@ class hpdcache_test_unique_set_seq : public sequence_t
         wait();
 
         //  randomize the unique set for each execution
-        set = set_dist(sequence_t::rg);
-        int lrsc_inbetween_instrs = lrsc_inbetween_instrs_dist(sequence_t::rg);
+        set = sequence_t::random(set_dist);
+        int lrsc_inbetween_instrs = sequence_t::random(lrsc_inbetween_instrs_dist);
 
         for (size_t n = 0; n < this->max_transactions; n++) {
             std::shared_ptr<hpdcache_test_transaction_req> t;
@@ -239,7 +239,7 @@ class hpdcache_test_unique_set_seq : public sequence_t
                 hpdcache_test_transaction_req prev_lr = *t;
                 sequence_t::send_transaction(t, delay_dist.rand());
 
-                if (amo_sc_do_dist(sequence_t::rg)) {
+                if (sequence_t::random(amo_sc_do_dist)) {
                     for (int i = 0; i < lrsc_inbetween_instrs; i++) {
                         t = create_random_transaction();
                         sequence_t::send_transaction(t, delay_dist.rand());

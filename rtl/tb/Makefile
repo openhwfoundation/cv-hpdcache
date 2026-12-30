@@ -220,6 +220,10 @@ $(subst $${HPDCACHE_DIR},$(HPDCACHE_DIR),\
 $(shell sed -n -e '/.*\.sv/p' \
     $(HPDCACHE_DIR)/rtl/hpdcache.Flist hpdcache.vlt.Flist))
 
+TB_CPP_HEADERS := $(shell find $(TB_DIR)/include $(TB_DIR)/sc_verif_lib \
+    $(TB_DIR)/qemu_plugin $(TB_DIR)/sequence_lib -type f \
+    \( -name '*.h' -o -name '*.hpp' \))
+
 export help_message
 
 .PHONY: help
@@ -297,7 +301,7 @@ $(VERILATE_LOG): $(SVLOG_SOURCES) $(BUILD_DIR)/miniz.o ${TB_DIR}/$(TB_TOP).cpp
 	$(Q)$(SCANLOG) -pat scripts/scan_patterns/verilate_patterns.pat \
 	        -nowarn $@ |& tee $@.scan ; exit $${PIPESTATUS[0]}
 
-$(BUILD_LOG): ${TB_DIR}/$(TB_TOP).cpp
+$(BUILD_LOG): ${TB_DIR}/$(TB_TOP).cpp $(TB_CPP_HEADERS)
 	$(Q)$(ECHO) "Building the testbench... (LOG: $@)"
 	$(Q)$(MKDIR) $(dir $@)
 	$(Q)$(MAKE) -s -C $(BUILD_DIR) -f "V$(DUT).mk" "V$(DUT)" $(VERILATOR_MAKEFLAGS) >& $@
