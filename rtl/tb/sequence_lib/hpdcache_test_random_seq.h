@@ -27,7 +27,7 @@ template <class rand_gen = std::default_random_engine,
 class hpdcache_test_random_seq : public sequence_t
 {
   private:
-    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
+    using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen>;
 
   public:
     hpdcache_test_random_seq(sc_core::sc_module_name nm)
