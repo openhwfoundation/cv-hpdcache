@@ -38,18 +38,18 @@ class hpdcache_test_read_seq : public sequence_t
 {
   private:
   public:
-    hpdcache_test_read_seq(sc_core::sc_module_name nm) : sequence_t(nm, "read_seq")
+    hpdcache_test_read_seq(sc_core::sc_module_name nm,
+                           std::shared_ptr<hpdcache_test_mem_map> memory_map)
+        : sequence_t(nm, "read_seq", std::move(memory_map))
     {
         SC_THREAD(run);
         sc_module::sensitive << sequence_t::clk_i.pos();
 
-        seg.set_base(0x00000000ULL);
-        seg.set_length(0x00080000ULL);
-        seg.set_uncached(false);
+        this->memory_map->add_segment(0x00000000ULL, 0x00080000ULL, false, false,
+                                      hpdcache_test_mem_map::WR_POLICY_AUTO, false);
     }
 
   private:
-    typename sequence_t::hpdcache_test_memory_segment seg;
     std::uniform_int_distribution<uint32_t> size_dist{0, 3};
     std::uniform_int_distribution<uint64_t> addr_dist;
     const unsigned int HPDCACHE_REQ_DATA_BYTES = HPDCACHE_REQ_DATA_WIDTH / 8;
@@ -93,8 +93,9 @@ class hpdcache_test_read_seq : public sequence_t
 
         uint32_t sz = create_random_size(t->is_amo() || t->is_amo_sc() || t->is_amo_lr());
 
-        uint64_t base = seg.get_base();
-        uint64_t length = seg.get_length();
+        const auto &segment = this->memory_map->get_segment(0);
+        uint64_t base = segment.get_base();
+        uint64_t length = segment.get_length();
         uint32_t bytes = 1 << sz;
         uint64_t address = ((base + (sequence_t::random(addr_dist) % length)) / bytes) * bytes;
         uint32_t offset = address % HPDCACHE_REQ_DATA_BYTES;
@@ -102,7 +103,7 @@ class hpdcache_test_read_seq : public sequence_t
         t->req_addr = address;
         t->req_be = ((1UL << bytes) - 1) << offset;
         t->req_size = sz;
-        t->req_uncacheable = seg.is_uncached() ? 1 : 0;
+        t->req_uncacheable = segment.is_uncached() ? 1 : 0;
         t->req_need_rsp = true;
 
         return t;

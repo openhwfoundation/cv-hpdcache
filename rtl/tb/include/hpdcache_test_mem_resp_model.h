@@ -28,13 +28,15 @@
 
 #include <iostream>
 #include <map>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <string>
 #include <systemc>
-#include <vector>
+#include <utility>
 
 #include "hpdcache_test_defs.h"
+#include "hpdcache_test_mem_map.h"
 #include "hpdcache_test_mem_resp_delay_profile.h"
 #include "hpdcache_test_range_distribution.h"
 #include "logger.h"
@@ -45,18 +47,6 @@
 template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
 {
   public:
-    struct segment_t
-    {
-        uint64_t base_addr;
-        uint64_t end_addr;
-        bool error;
-
-        segment_t(uint64_t base, uint64_t end, bool error)
-            : base_addr(base), end_addr(end), error(error)
-        {
-        }
-    };
-
     struct excl_reservation_buf_t
     {
         bool valid;
@@ -120,8 +110,9 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
         return (sc_core::sc_report_handler::get_verbosity_level() >= verbosity);
     }
 
-    hpdcache_test_mem_resp_model(sc_module_name nm)
-        : sc_module(nm), read_resp_fifo(2), write_resp_fifo(2)
+    hpdcache_test_mem_resp_model(sc_module_name nm,
+                                 std::shared_ptr<hpdcache_test_mem_map> memory_map)
+        : sc_module(nm), memory_map_m(std::move(memory_map)), read_resp_fifo(2), write_resp_fifo(2)
     {
         std::string mem_model_name;
         mem_model_name = mem_model_name + "_" + std::string(nm);
@@ -149,8 +140,6 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
 
     ~hpdcache_test_mem_resp_model() { delete memory_m; }
 
-    void add_error_segment(const segment_t &s) { errorsegs.push_back(s); }
-
     void set_random_gen(rand_gen *rg)
     {
         this->rg = rg;
@@ -173,24 +162,6 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
         wa_ready_delay.init(this->rg);
         wd_ready_delay.init(this->rg);
         wb_valid_delay.init(this->rg);
-    }
-
-    bool within_region(uint64_t base0, uint64_t end0, uint64_t base1, uint64_t end1)
-    {
-        if (end0 <= base1)
-            return false;
-        if (base0 >= end1)
-            return false;
-        return true;
-    }
-
-    bool within_error_region(uint64_t base, uint64_t end)
-    {
-        for (const segment_t &s : errorsegs) {
-            if (within_region(s.base_addr, s.end_addr, base, end))
-                return s.error;
-        }
-        return false;
     }
 
     uint64_t compute_amo(hpdcache_test_transaction_mem_req::hpdcache_mem_atomic_e atop,
@@ -285,7 +256,7 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
     sc_fifo<mem_write_req_data_flit_t> write_req_data_fifo;
     sc_fifo<hpdcache_test_transaction_mem_write_resp> write_resp_fifo;
 
-    std::vector<segment_t> errorsegs;
+    std::shared_ptr<hpdcache_test_mem_map> memory_map_m;
     mem_model *memory_m;
     excl_reservation_buf_t excl_buf_m[1 << HPDCACHE_MEM_ID_WIDTH];
 
@@ -328,7 +299,7 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
         //  response with the error flag asserted
         uint64_t addr = req.addr;
         uint64_t end_addr = addr + (1ULL << req.size);
-        if (within_error_region(addr, end_addr)) {
+        if (memory_map_m->within_error_region(addr, end_addr)) {
             for (int i = 0; i < (req.len + 1); i++) {
                 resp.error = 1;
                 resp.id = req.id;
@@ -396,7 +367,7 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
 
         //  check if the address is in an error segment. If it is, send a
         //  response with the error flag asserted
-        if (within_error_region(addr, end_addr)) {
+        if (memory_map_m->within_error_region(addr, end_addr)) {
             if (is_amo) {
                 hpdcache_test_transaction_mem_read_resp read_resp;
                 read_resp.data = 0;
@@ -419,7 +390,8 @@ template <class rand_gen> class hpdcache_test_mem_resp_model : public sc_module
             excl_reservation_buf_t &e = excl_buf_m[req.id];
             if (e.valid) {
                 e.valid = false;
-                excl_ok = within_region(addr, end_addr, e.base_addr, e.end_addr);
+                excl_ok =
+                    hpdcache_test_mem_map::within_region(addr, end_addr, e.base_addr, e.end_addr);
             }
         }
 

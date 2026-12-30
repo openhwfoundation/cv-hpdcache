@@ -17,8 +17,9 @@ class hpdcache_test_wbuf_threshold_seq : public sequence_t
     sc_core::sc_in<bool> mem_resp_write_valid_i;
     sc_core::sc_in<bool> mem_resp_write_ready_i;
 
-    hpdcache_test_wbuf_threshold_seq(sc_core::sc_module_name nm)
-        : sequence_t(nm, "wbuf_threshold_seq")
+    hpdcache_test_wbuf_threshold_seq(sc_core::sc_module_name nm,
+                                     std::shared_ptr<hpdcache_test_mem_map> memory_map)
+        : sequence_t(nm, "wbuf_threshold_seq", std::move(memory_map))
     {
         SC_THREAD(run);
         sc_module::sensitive << Sequence::clk_i.pos();
