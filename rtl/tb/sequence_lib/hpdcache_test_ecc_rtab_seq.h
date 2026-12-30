@@ -44,10 +44,6 @@ class hpdcache_test_ecc_rtab_seq : public sequence_t
   private:
     using T = hpdcache_test_transaction_req;
 
-    //  Cycles that the memory takes to respond to a read: enough for the faults to be injected
-    //  before the refill of the first load
-    static constexpr int REFILL_DELAY = 100;
-
     //  Cycles to wait for the fence (the cache is idle well before)
     static constexpr int FENCE_TIMEOUT = 10000;
 
@@ -95,10 +91,6 @@ class hpdcache_test_ecc_rtab_seq : public sequence_t
 
 #if CONF_HPDCACHE_TEST_FAULT_INJ && CONF_HPDCACHE_TEST_FAULT_INJ_DIR &&                            \
     CONF_HPDCACHE_ECC_ENABLE && CONF_HPDCACHE_WB_ENABLE
-        auto mem = sequence_t::get_mem_resp_model();
-        mem->set_ra_ready_delay(0);
-        mem->set_rd_valid_delay(REFILL_DELAY);
-
         wait();
 
         const uint64_t victim_set = 1;

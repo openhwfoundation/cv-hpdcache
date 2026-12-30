@@ -30,8 +30,6 @@
 #include <systemc>
 
 #include "hpdcache_test_defs.h"
-#include "hpdcache_test_mem_resp_model_base.h"
-#include "hpdcache_test_range_distribution.h"
 #include "hpdcache_test_sequence.h"
 
 template <class rand_gen = std::default_random_engine,
@@ -39,8 +37,6 @@ template <class rand_gen = std::default_random_engine,
 class hpdcache_test_read_seq : public sequence_t
 {
   private:
-    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
-
   public:
     hpdcache_test_read_seq(sc_core::sc_module_name nm) : sequence_t(nm, "read_seq")
     {
@@ -116,17 +112,6 @@ class hpdcache_test_read_seq : public sequence_t
     {
         while (sequence_t::rst_ni == 0)
             wait();
-
-        std::shared_ptr<mem_resp_t> mem_resp_model = this->get_mem_resp_model();
-
-        hpdcache_test_range_distribution<int, rand_gen> no_delay;
-        no_delay.add_value_weight(0, 0, 1);
-
-        mem_resp_model->set_ra_ready_delay_distribution(no_delay);
-        mem_resp_model->set_rd_valid_delay_distribution(no_delay);
-        mem_resp_model->set_wa_ready_delay_distribution(no_delay);
-        mem_resp_model->set_wd_ready_delay_distribution(no_delay);
-        mem_resp_model->set_wb_valid_delay_distribution(no_delay);
 
         wait();
 

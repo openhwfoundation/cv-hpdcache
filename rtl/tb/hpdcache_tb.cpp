@@ -12,12 +12,17 @@
 #include <getopt.h>
 #include <verilated.h>
 
+#include <array>
 #include <chrono>
+#include <climits>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <systemc>
 #if VM_TRACE
 #include <verilated_vcd_sc.h>
@@ -27,6 +32,7 @@
 #include "hpdcache_test_agent.h"
 #include "hpdcache_test_config_driver.h"
 #include "hpdcache_test_defs.h"
+#include "hpdcache_test_mem_resp_delay_profile.h"
 #include "hpdcache_test_mem_resp_model.h"
 #include "hpdcache_test_scoreboard.h"
 #include "hpdcache_test_sequence.h"
@@ -48,6 +54,13 @@ class hpdcache_test
     bool trace_on;
     std::string trace_name;
     std::string file_name;
+    std::string sequence_name;
+    std::string mem_delay_profile;
+    int mem_read_address_delay = 0;
+    int mem_read_data_delay = 0;
+    int mem_write_address_delay = 0;
+    int mem_write_data_delay = 0;
+    int mem_write_ack_delay = 0;
 
   private:
     using rand_gen_t = std::default_random_engine;
@@ -260,6 +273,32 @@ class hpdcache_test
         seq->config_applied_i(config_applied_fifo);
         memory_random_gen.seed(random_seed ^ 0x6d656d6f7279ULL);
         hpdcache_test_mem_resp_model_i->set_random_gen(&memory_random_gen);
+        std::unique_ptr<hpdcache_test_mem_resp_delay_profile<rand_gen_t>> delay_profile;
+        if (mem_delay_profile.empty()) {
+            if (sequence_name == "read")
+                delay_profile = std::make_unique<hpdcache_test_read_delay_profile<rand_gen_t>>();
+            else if (sequence_name == "write")
+                delay_profile = std::make_unique<hpdcache_test_write_delay_profile<rand_gen_t>>();
+            else if (sequence_name == "ecc_rtab")
+                delay_profile =
+                    std::make_unique<hpdcache_test_ecc_rtab_delay_profile<rand_gen_t>>();
+            else if (sequence_name == "wbuf_threshold")
+                delay_profile =
+                    std::make_unique<hpdcache_test_wbuf_threshold_delay_profile<rand_gen_t>>();
+            else
+                delay_profile =
+                    std::make_unique<hpdcache_test_weighted_range_delay_profile<rand_gen_t>>();
+        } else if (mem_delay_profile == "weighted-range") {
+            delay_profile =
+                std::make_unique<hpdcache_test_weighted_range_delay_profile<rand_gen_t>>();
+        } else if (mem_delay_profile == "fixed") {
+            delay_profile = std::make_unique<hpdcache_test_fixed_delay_profile<rand_gen_t>>(
+                mem_read_address_delay, mem_read_data_delay, mem_write_address_delay,
+                mem_write_data_delay, mem_write_ack_delay);
+        } else {
+            throw std::invalid_argument("unknown memory delay profile: " + mem_delay_profile);
+        }
+        hpdcache_test_mem_resp_model_i->set_delay_profile(*delay_profile);
         hpdcache_test_agent_i->add_sequence(seq);
         hpdcache_test_scoreboard_i->set_sequence(seq);
         hpdcache_test_scoreboard_i->set_mem_resp_model(hpdcache_test_mem_resp_model_i);
@@ -330,6 +369,7 @@ class hpdcache_test
             exit(EXIT_FAILURE);
         }
 
+        sequence_name = seq_name;
         if (seq_name == "random") {
             seq = std::make_shared<hpdcache_test_random_seq<rand_gen_t>>("random");
         } else if (seq_name == "read") {
@@ -497,7 +537,51 @@ class hpdcache_test
     sc_core::sc_fifo<uint64_t> config_applied_fifo{2};
 };
 
-void usage(const char *argv) {}
+void usage(const char *argv)
+{
+    std::cout << "usage: " << argv << " [options]\n"
+              << "  +mem-delay-profile=<profile>  fixed or weighted-range\n"
+              << "  +mem-read-address-delay=N     fixed profile delay\n"
+              << "  +mem-read-data-delay=N        fixed profile delay\n"
+              << "  +mem-write-address-delay=N    fixed profile delay\n"
+              << "  +mem-write-data-delay=N       fixed profile delay\n"
+              << "  +mem-write-ack-delay=N        fixed profile delay\n";
+}
+
+int parse_delay(const char *arg)
+{
+    char *end = nullptr;
+    const long value = std::strtol(arg, &end, 10);
+    if (*arg == '\0' || *end != '\0' || value < 0 || value > INT_MAX)
+        throw std::invalid_argument(std::string("invalid delay: ") + arg);
+    return static_cast<int>(value);
+}
+
+void parse_mem_delay_args(hpdcache_test &test, int argc, char **argv)
+{
+    const std::string profile_prefix = "+mem-delay-profile=";
+    const std::array<std::pair<const char *, int *>, 5> delay_args = {{
+        {"+mem-read-address-delay=", &test.mem_read_address_delay},
+        {"+mem-read-data-delay=", &test.mem_read_data_delay},
+        {"+mem-write-address-delay=", &test.mem_write_address_delay},
+        {"+mem-write-data-delay=", &test.mem_write_data_delay},
+        {"+mem-write-ack-delay=", &test.mem_write_ack_delay},
+    }};
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg.rfind(profile_prefix, 0) == 0) {
+            test.mem_delay_profile = arg.substr(profile_prefix.size());
+            continue;
+        }
+        for (const auto &[prefix, delay] : delay_args) {
+            if (arg.rfind(prefix, 0) == 0) {
+                *delay = parse_delay(arg.c_str() + std::strlen(prefix));
+                break;
+            }
+        }
+    }
+}
 
 int sc_main(int argc, char **argv)
 {
@@ -505,99 +589,104 @@ int sc_main(int argc, char **argv)
     bool write_coverage_data;
 
     Verilated::commandArgs(argc, argv);
-    for (;;) {
-        int c;
-        int option_index;
-        static struct option long_options[] = {{"help", no_argument, 0, 'h'},
-                                               {"max-cycles", required_argument, 0, 'm'},
-                                               {"seed", required_argument, 0, 'r'},
-                                               {"log-level", required_argument, 0, 'l'},
-                                               {"trace", required_argument, 0, 't'},
-                                               {"coverage", required_argument, 0, 'c'},
-                                               {"sequence", required_argument, 0, 's'},
-                                               {"file", required_argument, 0, 'f'},
-                                               {0, 0, 0, 0}};
+    try {
+        for (;;) {
+            int c;
+            int option_index;
+            static struct option long_options[] = {{"help", no_argument, 0, 'h'},
+                                                   {"max-cycles", required_argument, 0, 'm'},
+                                                   {"seed", required_argument, 0, 'r'},
+                                                   {"log-level", required_argument, 0, 'l'},
+                                                   {"trace", required_argument, 0, 't'},
+                                                   {"coverage", required_argument, 0, 'c'},
+                                                   {"sequence", required_argument, 0, 's'},
+                                                   {"file", required_argument, 0, 'f'},
+                                                   {0, 0, 0, 0}};
 
-        option_index = 0;
-        c = getopt_long(argc, argv, "hm:n:r:c:l:t:f:s:e:", long_options, &option_index);
-        if (c == -1)
-            break;
+            option_index = 0;
+            c = getopt_long(argc, argv, "hm:n:r:c:l:t:f:s:e:", long_options, &option_index);
+            if (c == -1)
+                break;
 
-        switch (c) {
-        case '?':
-        case 'h':
-            usage(argv[0]);
-            return 0;
-        case 'm':
-            test.max_cycles = atoll(optarg);
-            break;
-        case 'n':
-            test.max_trans = atoll(optarg);
-            break;
-        case 'r': {
-            test.set_random_seed(strtol(optarg, NULL, 0));
-            break;
-        }
-        case 't':
-            test.trace_on = true;
-            test.trace_name = optarg;
-            break;
-        case 'c':
-            test.coverage(optarg);
-            break;
-        case 'l': {
-            const int level = atoi(optarg);
-            sc_core::sc_verbosity verbosity;
+            switch (c) {
+            case '?':
+            case 'h':
+                usage(argv[0]);
+                return 0;
+            case 'm':
+                test.max_cycles = atoll(optarg);
+                break;
+            case 'n':
+                test.max_trans = atoll(optarg);
+                break;
+            case 'r':
+                test.set_random_seed(strtol(optarg, NULL, 0));
+                break;
+            case 't':
+                test.trace_on = true;
+                test.trace_name = optarg;
+                break;
+            case 'c':
+                test.coverage(optarg);
+                break;
+            case 'l': {
+                const int level = atoi(optarg);
+                sc_core::sc_verbosity verbosity;
 
-            switch (level) {
-            case 0:
-                verbosity = sc_core::SC_NONE;
+                switch (level) {
+                case 0:
+                    verbosity = sc_core::SC_NONE;
+                    break;
+                case 1:
+                    verbosity = sc_core::SC_LOW;
+                    break;
+                case 2:
+                    verbosity = sc_core::SC_MEDIUM;
+                    break;
+                case 3:
+                    verbosity = sc_core::SC_HIGH;
+                    break;
+                case 4:
+                    verbosity = sc_core::SC_FULL;
+                    break;
+                case 5:
+                    verbosity = sc_core::SC_DEBUG;
+                    break;
+                default:
+                    std::cout << "error: unsupported verbosity level" << std::endl;
+                    exit(EXIT_FAILURE);
+                }
+
+                std::cout << "info: setting log level to " << level << std::endl;
+                Logger::set_log_level(level);
+                sc_core::sc_report_handler::set_verbosity_level(verbosity);
                 break;
-            case 1:
-                verbosity = sc_core::SC_LOW;
-                break;
-            case 2:
-                verbosity = sc_core::SC_MEDIUM;
-                break;
-            case 3:
-                verbosity = sc_core::SC_HIGH;
-                break;
-            case 4:
-                verbosity = sc_core::SC_FULL;
-                break;
-            case 5:
-                verbosity = sc_core::SC_DEBUG;
-                break;
-            default:
-                std::cout << "error: unsupported verbosity level" << std::endl;
-                exit(EXIT_FAILURE);
             }
-
-            std::cout << "info: setting log level to " << level << std::endl;
-            Logger::set_log_level(level);
-            sc_core::sc_report_handler::set_verbosity_level(verbosity);
-            break;
-        }
-        case 's':
-            test.set_sequence(optarg);
-            break;
-        case 'f': {
-            test.file_name = optarg;
+            case 's':
+                test.set_sequence(optarg);
+                break;
+            case 'f': {
+                test.file_name = optarg;
 #ifndef CREATE_FILE
-            std::ifstream traceFile(test.file_name, std::ifstream::in);
-            if (!traceFile.good()) {
-                std::cout << "error: trace file cannot be accessed" << std::endl;
-                exit(EXIT_FAILURE);
-            }
+                std::ifstream traceFile(test.file_name, std::ifstream::in);
+                if (!traceFile.good()) {
+                    std::cout << "error: trace file cannot be accessed" << std::endl;
+                    exit(EXIT_FAILURE);
+                }
 #else
-            instance_trace_writter()->open_file(optarg);
+                instance_trace_writter()->open_file(optarg);
 #endif
-            break;
+                break;
+            }
+            case 'e':
+                test.error_limit = atoll(optarg);
+                break;
+            }
         }
-        case 'e':
-            test.error_limit = atoll(optarg);
-            break;
-        }
+        parse_mem_delay_args(test, argc, argv);
+    } catch (const std::exception &e) {
+        std::cerr << "error: " << e.what() << std::endl;
+        return EXIT_FAILURE;
     }
 
     test.build();

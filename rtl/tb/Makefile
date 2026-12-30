@@ -38,6 +38,12 @@ ERROR_LIMIT         ?= 0
 NTESTS              ?= 128
 TRACE               ?= 0
 TRACE_SEQ_FILE      ?=
+MEM_DELAY_PROFILE   ?=
+MEM_READ_ADDRESS_DELAY  ?=
+MEM_READ_DATA_DELAY     ?=
+MEM_WRITE_ADDRESS_DELAY ?=
+MEM_WRITE_DATA_DELAY    ?=
+MEM_WRITE_ACK_DELAY     ?=
 CONFIG              ?= configs/default_config.mk
 
 BUILD_DIR           := $(TB_DIR)/build
@@ -86,6 +92,7 @@ USER_CPPFLAGS       += -I$(TB_DIR)/include \
                        -I$(TB_DIR)/sc_verif_lib/include \
                        -I$(TB_DIR)/sc_verif_lib/modules/generic_cache/include \
                        -I$(TB_DIR)/sc_verif_lib/modules/mem_model/include \
+                       $(if $(SYSTEMC_INCLUDE),-I$(SYSTEMC_INCLUDE)) \
                        -I$(MINIZ_DIR) \
                        -DDEBUG_HPDCACHE_TEST_SCOREBOARD=1 \
                        -DDEBUG_HPDCACHE_TEST_MEM_RESP_MODEL=1 \
@@ -147,6 +154,12 @@ VERILATOR_RUNFLAGS  += +verilator+seed+$(SEED) \
                        -l $(LOG_LEVEL) \
                        -r $(SEED) \
                        -e $(ERROR_LIMIT) \
+                       $(if $(MEM_DELAY_PROFILE),+mem-delay-profile=$(MEM_DELAY_PROFILE)) \
+                       $(if $(MEM_READ_ADDRESS_DELAY),+mem-read-address-delay=$(MEM_READ_ADDRESS_DELAY)) \
+                       $(if $(MEM_READ_DATA_DELAY),+mem-read-data-delay=$(MEM_READ_DATA_DELAY)) \
+                       $(if $(MEM_WRITE_ADDRESS_DELAY),+mem-write-address-delay=$(MEM_WRITE_ADDRESS_DELAY)) \
+                       $(if $(MEM_WRITE_DATA_DELAY),+mem-write-data-delay=$(MEM_WRITE_DATA_DELAY)) \
+                       $(if $(MEM_WRITE_ACK_DELAY),+mem-write-ack-delay=$(MEM_WRITE_ACK_DELAY)) \
                        $(if $(filter 1,$(TRACE)), +trace -t $(TRACE_FILE)) \
                        $(if $(filter 1,$(COV)),-c $(COV_FILE))
 
@@ -202,6 +215,12 @@ run <options>                Execute the specified test sequence on the
     [NTRANSACTIONS=$(NTRANSACTIONS)] - nb of transactions during the test
     [SEED=$(SEED)] - random seed
     [ERROR_LIMIT=$(ERROR_LIMIT)] - limit of errors during simulation to stop
+    [MEM_DELAY_PROFILE=weighted-range|fixed] - memory delay profile
+    [MEM_READ_ADDRESS_DELAY=$(MEM_READ_ADDRESS_DELAY)] - fixed read address delay
+    [MEM_READ_DATA_DELAY=$(MEM_READ_DATA_DELAY)] - fixed read data delay
+    [MEM_WRITE_ADDRESS_DELAY=$(MEM_WRITE_ADDRESS_DELAY)] - fixed write address delay
+    [MEM_WRITE_DATA_DELAY=$(MEM_WRITE_DATA_DELAY)] - fixed write data delay
+    [MEM_WRITE_ACK_DELAY=$(MEM_WRITE_ACK_DELAY)] - fixed write acknowledgement delay
 
 nonregression <options>      Execute a a non-regression test suite.
                              This suite executes the specified sequence
