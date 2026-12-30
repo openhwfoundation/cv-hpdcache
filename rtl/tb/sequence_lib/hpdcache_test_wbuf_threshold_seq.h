@@ -4,7 +4,6 @@
 #ifndef __HPDCACHE_TEST_WBUF_THRESHOLD_SEQ_H__
 #define __HPDCACHE_TEST_WBUF_THRESHOLD_SEQ_H__
 
-#include "hpdcache_test_range_distribution.h"
 #include "hpdcache_test_sequence.h"
 
 template <class rand_gen = std::default_random_engine,
@@ -97,13 +96,6 @@ class hpdcache_test_wbuf_threshold_seq : public sequence_t
     {
         while (Sequence::rst_ni == 0)
             wait();
-        hpdcache_test_range_distribution<int, rand_gen> no_delay;
-        no_delay.add_value_weight(0, 0, 1);
-        auto mem = sequence_t::get_mem_resp_model();
-        mem->set_wa_ready_delay_distribution(no_delay);
-        mem->set_wd_ready_delay_distribution(no_delay);
-        mem->set_wb_valid_delay_distribution(no_delay);
-
         check_timeout(7, 0);
         check_timeout(7, 7);
         check_timeout(7, 1);

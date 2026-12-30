@@ -29,9 +29,12 @@
 #include <iostream>
 #include <map>
 #include <random>
+#include <sstream>
+#include <string>
 #include <systemc>
 
 #include "hpdcache_test_defs.h"
+#include "hpdcache_test_mem_resp_delay_profile.h"
 #include "hpdcache_test_range_distribution.h"
 #include "logger.h"
 #include "mem_model.h"
@@ -137,27 +140,7 @@ template <class rand_gen> class hpdcache_test_mem_resp_model_base
         std::string mem_model_name;
         mem_model_name = mem_model_name + "_" + nm;
         memory_m = new mem_model(mem_model_name.c_str(), mem_model::MEM_MODEL_INIT_RANDOM);
-
-        // set default values for delay distributions
-        ra_ready_delay.add_value_weight(0, 2, 90);
-        ra_ready_delay.add_value_weight(3, 8, 8);
-        ra_ready_delay.add_value_weight(9, 32, 2);
-
-        rd_valid_delay.add_value_weight(0, 2, 8);
-        rd_valid_delay.add_value_weight(3, 8, 90);
-        rd_valid_delay.add_value_weight(9, 64, 2);
-
-        wa_ready_delay.add_value_weight(0, 2, 90);
-        wa_ready_delay.add_value_weight(3, 8, 8);
-        wa_ready_delay.add_value_weight(9, 32, 2);
-
-        wd_ready_delay.add_value_weight(0, 2, 90);
-        wd_ready_delay.add_value_weight(3, 8, 8);
-        wd_ready_delay.add_value_weight(9, 32, 2);
-
-        wb_valid_delay.add_value_weight(0, 2, 8);
-        wb_valid_delay.add_value_weight(3, 8, 90);
-        wb_valid_delay.add_value_weight(9, 64, 2);
+        set_delay_profile(hpdcache_test_weighted_range_delay_profile<rand_gen>());
     }
 
     ~hpdcache_test_mem_resp_model_base() { delete memory_m; }
@@ -174,68 +157,17 @@ template <class rand_gen> class hpdcache_test_mem_resp_model_base
         wb_valid_delay.init(rg);
     }
 
-    void set_ra_ready_delay_distribution(const delay_distribution_t &dist)
+    void set_delay_profile(const hpdcache_test_mem_resp_delay_profile<rand_gen> &profile)
     {
-        ra_ready_delay = dist;
+        ra_ready_delay = profile.read_address;
+        rd_valid_delay = profile.read_data;
+        wa_ready_delay = profile.write_address;
+        wd_ready_delay = profile.write_data;
+        wb_valid_delay = profile.write_acknowledgement;
         ra_ready_delay.init(this->rg);
-    }
-
-    void set_ra_ready_delay(int delay)
-    {
-        ra_ready_delay = delay_distribution_t();
-        ra_ready_delay.add_value_weight(delay, delay, 1);
-        ra_ready_delay.init(this->rg);
-    }
-
-    void set_rd_valid_delay_distribution(const delay_distribution_t &dist)
-    {
-        rd_valid_delay = dist;
         rd_valid_delay.init(this->rg);
-    }
-
-    void set_rd_valid_delay(int delay)
-    {
-        rd_valid_delay = delay_distribution_t();
-        rd_valid_delay.add_value_weight(delay, delay, 1);
-        rd_valid_delay.init(this->rg);
-    }
-
-    void set_wa_ready_delay_distribution(const delay_distribution_t &dist)
-    {
-        wa_ready_delay = dist;
         wa_ready_delay.init(this->rg);
-    }
-
-    void set_wa_ready_delay(int delay)
-    {
-        wa_ready_delay = delay_distribution_t();
-        wa_ready_delay.add_value_weight(delay, delay, 1);
-        wa_ready_delay.init(this->rg);
-    }
-
-    void set_wd_ready_delay_distribution(const delay_distribution_t &dist)
-    {
-        wd_ready_delay = dist;
         wd_ready_delay.init(this->rg);
-    }
-
-    void set_wd_ready_delay(int delay)
-    {
-        wd_ready_delay = delay_distribution_t();
-        wd_ready_delay.add_value_weight(delay, delay, 1);
-        wd_ready_delay.init(this->rg);
-    }
-
-    void set_wb_valid_delay_distribution(const delay_distribution_t &dist)
-    {
-        wb_valid_delay = dist;
-        wb_valid_delay.init(this->rg);
-    }
-
-    void set_wb_valid_delay(int delay)
-    {
-        wb_valid_delay = delay_distribution_t();
-        wb_valid_delay.add_value_weight(delay, delay, 1);
         wb_valid_delay.init(this->rg);
     }
 
