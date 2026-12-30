@@ -557,7 +557,10 @@ import hpdcache_pkg::*;
     //         previous cycle (stage 0). Useful in case of TLB miss for example
     assign st1_req_abort = core_req_abort_i & ~st1_req.req.phys_tagged;
 
-    assign st1_req_is_uncacheable = ~cfg_enable_i | st1_req.req.pma.uncacheable;
+    //         When the cache is disabled, new requests are forced uncacheable (see
+    //         st1_req_pma). Replayed requests keep the attribute with which they
+    //         were accepted, even if the cache has been disabled in the meantime
+    assign st1_req_is_uncacheable = st1_req.req.pma.uncacheable;
 
     assign st1_req_is_load  = is_load(st1_req.req.op) & ~st1_req.err_scrubbing;
     assign st1_req_is_scrub = is_load(st1_req.req.op) &  st1_req.err_scrubbing;
