@@ -44,9 +44,6 @@ class hpdcache_test_read_seq : public sequence_t
     {
         SC_THREAD(run);
         sc_module::sensitive << sequence_t::clk_i.pos();
-
-        this->memory_map->add_segment(0x00000000ULL, 0x00080000ULL, false, false,
-                                      hpdcache_test_mem_map::WR_POLICY_AUTO, false);
     }
 
   private:

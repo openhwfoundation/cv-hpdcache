@@ -60,24 +60,8 @@ class hpdcache_test_random_seq : public sequence_t
         wr_policy_dist.init(this->get_random_gen());
     }
 
-    void init_mem_segs(bool amo_supported)
+    void init_mem_segs(bool)
     {
-        this->memory_map->add_segment(0x00000000ULL, 0x00004000ULL, false, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_RANDOM, false);
-        this->memory_map->add_segment(0x40004000ULL, 0x00004000ULL, false, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_WB, false);
-        this->memory_map->add_segment(0x80008000ULL, 0x00004000ULL, false, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_WT, false);
-        this->memory_map->add_segment(0xC000C000ULL, 0x00004000ULL, true, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_AUTO, false);
-
-        this->memory_map->add_segment(0x00000000ULL, 0x00000200ULL, false, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_RANDOM, true);
-        this->memory_map->add_segment(0x40004000ULL, 0x00000200ULL, false, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_WB, true);
-        this->memory_map->add_segment(0xC000C000ULL, 0x00000200ULL, true, amo_supported,
-                                      hpdcache_test_mem_map::WR_POLICY_AUTO, true);
-
         seg_dist.add_value_weight(0, 33);
         seg_dist.add_value_weight(1, 33);
         seg_dist.add_value_weight(2, 33);
