@@ -43,9 +43,6 @@ class hpdcache_test_write_seq : public sequence_t
     {
         SC_THREAD(run);
         sc_module::sensitive << Sequence::clk_i.pos();
-
-        this->memory_map->add_segment(0x00000000ULL, 0x00004000ULL, false, false,
-                                      hpdcache_test_mem_map::WR_POLICY_AUTO, false);
     }
 
   private:

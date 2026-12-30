@@ -54,15 +54,6 @@ class hpdcache_test_unique_set_seq : public sequence_t
         SC_THREAD(run);
         sc_module::sensitive << Sequence::clk_i.pos();
 
-        this->memory_map->add_segment(0x00000000ULL, 0x00004000ULL, false, true,
-                                      hpdcache_test_mem_map::WR_POLICY_RANDOM, false);
-        this->memory_map->add_segment(0x40004000ULL, 0x00004000ULL, false, true,
-                                      hpdcache_test_mem_map::WR_POLICY_WB, false);
-        this->memory_map->add_segment(0x80008000ULL, 0x00004000ULL, false, true,
-                                      hpdcache_test_mem_map::WR_POLICY_WT, false);
-        this->memory_map->add_segment(0xC000C000ULL, 0x00004000ULL, false, true,
-                                      hpdcache_test_mem_map::WR_POLICY_AUTO, false);
-
         init_distributions();
     }
 

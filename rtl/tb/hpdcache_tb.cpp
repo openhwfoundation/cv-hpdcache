@@ -45,7 +45,7 @@
 #include "sequence_lib/hpdcache_test_wbuf_threshold_seq.h"
 #include "sequence_lib/hpdcache_test_write_seq.h"
 
-class hpdcache_test
+class hpdcache_test_env
 {
   public:
     uint64_t max_cycles;
@@ -73,7 +73,7 @@ class hpdcache_test
     std::shared_ptr<sequence_t> seq;
 
   public:
-    hpdcache_test()
+    hpdcache_test_env()
         : max_cycles(1ULL << 30), max_trans(100), error_limit(0), covname(""), tf(nullptr),
           seq(nullptr)
     {
@@ -363,6 +363,41 @@ class hpdcache_test
                   << (double)cycles / ms << " KHz" << std::endl;
     }
 
+    void configure_memory_map(const std::string &seq_name)
+    {
+        if (seq_name == "random") {
+            memory_map_i->add_segment(0x00000000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_RANDOM, false);
+            memory_map_i->add_segment(0x40004000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_WB, false);
+            memory_map_i->add_segment(0x80008000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_WT, false);
+            memory_map_i->add_segment(0xC000C000ULL, 0x00004000ULL, true, true,
+                                      mem_map_t::WR_POLICY_AUTO, false);
+            memory_map_i->add_segment(0x00000000ULL, 0x00000200ULL, false, true,
+                                      mem_map_t::WR_POLICY_RANDOM, true);
+            memory_map_i->add_segment(0x40004000ULL, 0x00000200ULL, false, true,
+                                      mem_map_t::WR_POLICY_WB, true);
+            memory_map_i->add_segment(0xC000C000ULL, 0x00000200ULL, true, true,
+                                      mem_map_t::WR_POLICY_AUTO, true);
+        } else if (seq_name == "unique_set") {
+            memory_map_i->add_segment(0x00000000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_RANDOM, false);
+            memory_map_i->add_segment(0x40004000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_WB, false);
+            memory_map_i->add_segment(0x80008000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_WT, false);
+            memory_map_i->add_segment(0xC000C000ULL, 0x00004000ULL, false, true,
+                                      mem_map_t::WR_POLICY_AUTO, false);
+        } else if (seq_name == "read") {
+            memory_map_i->add_segment(0x00000000ULL, 0x00080000ULL, false, false,
+                                      mem_map_t::WR_POLICY_AUTO, false);
+        } else if (seq_name == "write") {
+            memory_map_i->add_segment(0x00000000ULL, 0x00004000ULL, false, false,
+                                      mem_map_t::WR_POLICY_AUTO, false);
+        }
+    }
+
     void set_sequence(std::string seq_name)
     {
         if (seq != nullptr) {
@@ -371,6 +406,7 @@ class hpdcache_test
         }
 
         sequence_name = seq_name;
+        configure_memory_map(seq_name);
         if (seq_name == "random") {
             seq = std::make_shared<hpdcache_test_random_seq<rand_gen_t>>("random", memory_map_i);
         } else if (seq_name == "read") {
@@ -425,7 +461,7 @@ class hpdcache_test
 
     void coverage(const std::string filename) { this->covname = filename; }
 
-    ~hpdcache_test()
+    ~hpdcache_test_env()
     {
 #if VM_TRACE
         if (tf != nullptr) {
@@ -561,7 +597,7 @@ int parse_delay(const char *arg)
     return static_cast<int>(value);
 }
 
-void parse_mem_delay_args(hpdcache_test &test, int argc, char **argv)
+void parse_mem_delay_args(hpdcache_test_env &test, int argc, char **argv)
 {
     const std::string profile_prefix = "+mem-delay-profile=";
     const std::array<std::pair<const char *, int *>, 5> delay_args = {{
@@ -589,7 +625,7 @@ void parse_mem_delay_args(hpdcache_test &test, int argc, char **argv)
 
 int sc_main(int argc, char **argv)
 {
-    hpdcache_test test;
+    hpdcache_test_env test;
     bool write_coverage_data;
 
     Verilated::commandArgs(argc, argv);
