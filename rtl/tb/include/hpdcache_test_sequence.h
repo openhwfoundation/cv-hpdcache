@@ -31,7 +31,7 @@
 
 #include "hpdcache_test_config.h"
 #include "hpdcache_test_defs.h"
-#include "hpdcache_test_mem_resp_model_base.h"
+#include "hpdcache_test_mem_resp_model.h"
 #include "hpdcache_test_transaction.h"
 #include "sequence.h"
 
@@ -39,7 +39,7 @@ template <class rand_gen = std::default_random_engine>
 class hpdcache_test_sequence : public Sequence
 {
   private:
-    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
+    using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen>;
     const int HPDCACHE_REQ_MAX_TRANS_ID = 1 << HPDCACHE_REQ_TRANS_ID_WIDTH;
 
   public:

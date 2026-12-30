@@ -24,7 +24,7 @@
 #include "hpdcache_test_amo.h"
 #include "hpdcache_test_defs.h"
 #include "hpdcache_test_driver.h"
-#include "hpdcache_test_mem_resp_model_base.h"
+#include "hpdcache_test_mem_resp_model.h"
 #include "hpdcache_test_sequence.h"
 #include "logger.h"
 #include "mem_model.h"
@@ -42,7 +42,7 @@ template <class rand_gen> class hpdcache_test_scoreboard : public sc_module
 {
   private:
     using sequence_t = hpdcache_test_sequence<rand_gen>;
-    using mem_resp_t = hpdcache_test_mem_resp_model_base<rand_gen>;
+    using mem_resp_t = hpdcache_test_mem_resp_model<rand_gen>;
 
   public:
     sc_in<bool> clk_i;
