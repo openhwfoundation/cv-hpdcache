@@ -518,11 +518,16 @@ import hpdcache_pkg::*;
             end
 
             //  Cache directory invalidate from the NoC
+            //  The way may be reserved for a pending refill: keep its fetch bit
             dir_inval_write_i: begin
                 dir_addr    = dir_inval_set;
                 dir_cs      = dir_inval_hit_way;
                 dir_we      = dir_inval_hit_way;
                 dir_wentry  = '0;
+
+                for (hpdcache_uint i = 0; i < HPDcacheCfg.u.ways; i++) begin
+                    dir_wentry[i].fetch = dir_fetch[i];
+                end
             end
 
             //  Cache directory CMO match tag
